@@ -7,6 +7,8 @@
 // 懐中電灯は「プレイヤー全員の分」を受け取るので、あとで人数が増えてもそのまま使える。
 import * as THREE from '../vendor/three.module.js';
 import { KAGE } from './sprites.js';
+import { TUNE } from './tools.js';
+import { shear, segPlane, ANIMS } from './anim.js';
 
 const GLOW = { A: 'ex', B: 'e', C: 'ew' };   // 暗い中でも見える色の文字
 
@@ -32,6 +34,7 @@ export function createKagebo(scene, level, world, hooks) {
   const views = new Map();   // id → 見た目（Three.js の物と、くずすための絵）
   const opt = { count: 3, frozen: false, seeHidden: false };
   const mine = () => world.enemies.filter((e) => e.kind === 'kage');
+  const repel = TUNE.curseRepel;
 
   function hitsFurniture(x, z, r) {
     for (const b of level.aabbs) {
@@ -130,7 +133,7 @@ export function createKagebo(scene, level, world, hooks) {
       // いちばん近い、隠れていないプレイヤーを狙う
       let tgt = null, dist = 1e9;
       for (const p of players) {
-        if ((p.hidden && !opt.seeHidden) || p.down) continue;   // 隠れている人と倒れている人は狙わない
+        if ((p.hidden && !opt.seeHidden) || p.down || p.curse) continue;   // 隠れている人と倒れている人、呪いの日記を持つ人は狙わない
         const d = Math.hypot(p.x - e.x, p.z - e.z); if (d < dist) { dist = d; tgt = p; }
       }
       // 追っていた相手が隠れたら：近くで見ていた影は、隠れ場所の前でしばらく待ちぶせる
@@ -147,6 +150,28 @@ export function createKagebo(scene, level, world, hooks) {
         } else e.lurk.t -= dt;
         if (e.lurk.t < 0 || (tgt && dist < 6)) e.lurk = null;
         else continue;
+      }
+      // 呪いの日記を持つ人の近くからは、よけて離れていく
+      const cur = players.find((p) => p.curse && Math.hypot(p.x - e.x, p.z - e.z) < repel);
+      if (cur && !opt.frozen) {
+        const dx = e.x - cur.x, dz = e.z - cur.z, d0 = Math.hypot(dx, dz) || 1;
+        const nx = e.x + dx / d0 * def.speed * 0.8 * dt, nz = e.z + dz / d0 * def.speed * 0.8 * dt;
+        if (!blockedAt(nx, e.z, 0.28, e)) e.x = nx;
+        if (!blockedAt(e.x, nz, 0.28, e)) e.z = nz;
+        e.aware = false; e.invest = null; continue;
+      }
+      // 音がしたほうを見に行く
+      if (e.invest && !e.aware) {
+        e.invest.t -= dt;
+        const ix = e.invest.x - e.x, iz = e.invest.z - e.z, id0 = Math.hypot(ix, iz);
+        if (id0 < 1.2 || e.invest.t < 0) e.invest = null;
+        else if (!opt.frozen) {
+          const nx = e.x + ix / id0 * def.speed * 0.9 * dt, nz = e.z + iz / id0 * def.speed * 0.9 * dt;
+          if (!blockedAt(nx, e.z, 0.28, e)) e.x = nx; else e.invest.t -= dt * 3;
+          if (!blockedAt(e.x, nz, 0.28, e)) e.z = nz; else e.invest.t -= dt * 3;
+          if (e.openedDoor) { events.push({ type: 'door', id: e.openedDoor }); e.openedDoor = null; }
+          if (!(tgt && dist < 5)) continue;
+        }
       }
       if (!tgt) { e.aware = false; tgt = { x: e.x, z: e.z }; dist = 99; }
       const sees = dist < 14 && canSee(e.x, e.z, tgt.x, tgt.z);
@@ -178,9 +203,9 @@ export function createKagebo(scene, level, world, hooks) {
     const w = body.width * def.size, h = body.height * def.size;
     const bt = tex(body), gt = tex(glow);
     // 体は光の影響を受けない真っ黒な影（少し暗めの色にして、背景から浮かないように）
-    const bm = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: bt, color: 0x606060, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide }));
+    const bm = new THREE.Mesh(segPlane(w, h), new THREE.MeshBasicMaterial({ map: bt, color: 0x606060, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide }));
     // 目は霧の中でも光って見える
-    const gm = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: gt, transparent: true, alphaTest: 0.5, fog: false, depthWrite: false }));
+    const gm = new THREE.Mesh(segPlane(w, h), new THREE.MeshBasicMaterial({ map: gt, transparent: true, alphaTest: 0.5, fog: false, depthWrite: false }));
     gm.position.z = 0.01;
     const g = new THREE.Group(); g.add(bm, gm);
     scene.add(g);
@@ -215,9 +240,34 @@ export function createKagebo(scene, level, world, hooks) {
       else if (e.lit) { crumble(v, Math.min(0.35, e.burn * 0.3)); ox = (Math.random() - 0.5) * 0.06; }   // 光の中で震える
       else if (def.wobble) ox = Math.sin(performance.now() / 160 + e.seed * 9) * 0.05;
       else { v.twitch -= dt; if (v.twitch < 0) { ox = (Math.random() - 0.5) * 0.12; if (v.twitch < -0.08) v.twitch = 1 + Math.random() * 4; } }
+      const spec = ANIMS[e.variant];
+      if (spec && !opt.frozen && e.dying <= 0) { const tt = performance.now() / 1000, sd = e.seed * 20; shear(v.bm.geometry, tt, spec, sd); shear(v.gm.geometry, tt, spec, sd); }
       v.g.position.set(e.x + ox, v.h / 2, e.z);
     }
     for (const id of [...views.keys()]) if (!alive.has(id)) dropView(id);
+  }
+
+  // 音がした：近くの影法師が見に来る
+  function noise(x, z, r) { for (const e of mine()) if (!e.dying && Math.hypot(e.x - x, e.z - z) < r) e.invest = { x, z, t: 8 }; }
+  // 前方の細い範囲にいる影法師を払う（お清め塩・妖刀）。払った数を返す
+  function banishCone(u, range, cosMin) {
+    let n = 0;
+    for (const e of mine()) {
+      if (e.dying) continue;
+      const dx = e.x - u.x, dz = e.z - u.z, d = Math.hypot(dx, dz);
+      if (d > range || d < 0.01) continue;
+      const fl = Math.hypot(u.fx, u.fz) || 1;
+      if ((dx * u.fx + dz * u.fz) / (d * fl) < cosMin || !canSee(u.x, u.z, e.x, e.z)) continue;
+      e.dying = 0.35; e.touched = true; e.burn = 2; n++;
+    }
+    return n;
+  }
+  // 結界の部屋にいる怪異を追い出す
+  function expel(rect) {
+    for (const e of mine()) if (e.x >= rect.x && e.x < rect.x + rect.w && e.z >= rect.y && e.z < rect.y + rect.h) {
+      const spot = freeSpot([{ x: e.x, z: e.z }], 10);
+      if (spot) { e.x = spot.x; e.z = spot.z; e.aware = false; e.invest = null; e.lurk = null; }
+    }
   }
 
   // 開発者モード用
@@ -237,5 +287,5 @@ export function createKagebo(scene, level, world, hooks) {
     world.respawn = world.respawn.filter((r) => !(r.kind === 'kage' && extra-- > 0));
   }
   const list = { get length() { return mine().length; }, map: (f) => mine().map(f), forEach: (f) => mine().forEach(f) };
-  return { list, opt, simulate, sync, spawnInFront, clear, setCount };
+  return { list, opt, simulate, sync, spawnInFront, clear, setCount, noise, banishCone, expel };
 }

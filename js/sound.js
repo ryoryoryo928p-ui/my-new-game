@@ -82,3 +82,13 @@ export function pickup() {
 export function fall() { burst({ dur: 0.35, freq: 90, vol: 0.4, type: 'lowpass' }); burst({ dur: 2.5, freq: 300, slide: -220, q: 2, vol: 0.06, delay: 0.3 }); }
 // 起き上がったとき
 export function rise() { burst({ dur: 0.5, freq: 500, slide: 600, q: 2, vol: 0.06 }); }
+
+// 箱を開けたときの「ガタン」（大きめ）、道具を使う音
+export function box() { burst({ dur: 0.3, freq: 110, vol: 0.55, type: 'lowpass' }); burst({ dur: 0.18, freq: 900, q: 2, vol: 0.3, delay: 0.05 }); burst({ dur: 0.5, freq: 260, slide: -120, q: 3, vol: 0.18, delay: 0.12 }); }
+export function salt() { burst({ dur: 0.35, freq: 3500, slide: -1800, q: 1.2, vol: 0.22 }); }
+export function slash() { burst({ dur: 0.18, freq: 2200, slide: -1700, q: 3, vol: 0.3 }); burst({ dur: 0.1, freq: 700, vol: 0.2, delay: 0.1 }); }
+export function ward() { burst({ dur: 0.5, freq: 600, slide: 900, q: 6, vol: 0.18 }); burst({ dur: 0.9, freq: 1500, slide: -800, q: 8, vol: 0.1, delay: 0.1 }); }
+export function curse() { burst({ dur: 2.2, freq: 140, slide: 60, q: 2, vol: 0.45, type: 'lowpass' }); burst({ dur: 1.6, freq: 1800, slide: -1400, q: 10, vol: 0.12, delay: 0.3 }); }
+export function guard() { burst({ dur: 0.4, freq: 2600, slide: -300, q: 12, vol: 0.28 }); burst({ dur: 0.3, freq: 3400, q: 14, vol: 0.2, delay: 0.1 }); }
+export function heal() { burst({ dur: 0.5, freq: 700, slide: 700, q: 4, vol: 0.12 }); }
+export function creak() { burst({ dur: 0.8, freq: 380, slide: 300, q: 9, vol: 0.12 }); }
