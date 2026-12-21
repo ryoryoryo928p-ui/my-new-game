@@ -77,3 +77,8 @@ export function pickup() {
   const t = ac.currentTime;
   [880, 1320].forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t + i * 0.08); g.gain.exponentialRampToValueAtTime(0.08, t + i * 0.08 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.08 + 0.25); o.connect(g); g.connect(master); o.start(t + i * 0.08); o.stop(t + i * 0.08 + 0.3); });
 }
+
+// 倒れたとき
+export function fall() { burst({ dur: 0.35, freq: 90, vol: 0.4, type: 'lowpass' }); burst({ dur: 2.5, freq: 300, slide: -220, q: 2, vol: 0.06, delay: 0.3 }); }
+// 起き上がったとき
+export function rise() { burst({ dur: 0.5, freq: 500, slide: 600, q: 2, vol: 0.06 }); }

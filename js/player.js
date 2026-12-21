@@ -65,6 +65,15 @@ export function createPlayer(level, camera, canvas) {
   }
 
   function update(dt, active) {
+    // 倒れている：床に倒れた視点。動けない。少しだけ見回せる
+    if (P.life === 'down') {
+      P.pitch = Math.max(-0.2, Math.min(0.5, P.pitch));
+      P.y = 0.28;
+      camera.position.set(P.x, 0.28 + Math.sin(performance.now() / 700) * 0.01, P.z);
+      camera.rotation.set(P.pitch, P.yaw, 1.15, 'YXZ');
+      P.moving = 0;
+      return null;
+    }
     // ロッカーの中：動けない。すき間から見える範囲だけ見回せる
     if (P.hiding) {
       const h = P.hiding;

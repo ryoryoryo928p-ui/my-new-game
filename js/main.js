@@ -7,6 +7,7 @@ import * as SND from './sound.js';
 import { createDev } from './dev.js';
 import { createKagebo } from './kagebo.js';
 import { createItems } from './items.js';
+import { createLife } from './life.js';
 import { createWorld, snapshotWorld, applyWorld } from './world.js';
 
 const $ = (id) => document.getElementById(id);
@@ -63,7 +64,7 @@ async function boot(saved) {
   function onEvent(ev) {
     if (ev.type === 'lit') SND.hiss();
     if (ev.type === 'lurk') SND.whisper(0);
-    if (ev.type === 'touch' && ev.player === 'me') { SND.sting(); hurt(); }
+    if (ev.type === 'touch' && ev.player === 'me') { if (life.damage(1, 'kage')) { SND.sting(); hurt(); } }
   }
   // 懐中電灯など、怪異の判定に使うプレイヤーの情報（マルチでは、ほかの人の分もここに並ぶ）
   const fwdV = new THREE.Vector3();
@@ -71,15 +72,42 @@ async function boot(saved) {
     camera.getWorldDirection(fwdV);
     return [{ id: 'me', x: P.x, y: camera.position.y, z: P.z, fx: fwdV.x, fy: fwdV.y, fz: fwdV.z,
       torch: torchOn && torch.intensity > 3, range: 12, angle: torch.angle,
-      hidden: !!P.hiding, hideFront: P.hiding?.front }];
+      hidden: !!P.hiding, hideFront: P.hiding?.front, down: P.life !== 'ok' }];
   }
   let shake = 0;
   function hurt() {
     shake = 0.5;
     const h = $('hurt'); h.style.transition = 'none'; h.style.opacity = 1;
     requestAnimationFrame(() => { h.style.transition = 'opacity 1.6s'; h.style.opacity = 0; });
-    toast('……影に、触れられた', 2);
+    if (P.life === 'ok') toast('……影に、触れられた', 2);
   }
+  // ---- 体力と、倒れたとき ----
+  const drawHp = () => { $('hp').textContent = '♥'.repeat(P.hp) + '♡'.repeat(Math.max(0, P.hpMax - P.hp)); };
+  const life = createLife(P, {
+    onHurt: () => drawHp(),
+    onForceExitHide: () => exitHide(),
+    onDown: () => {
+      drawHp(); SND.fall();
+      document.body.classList.add('down');
+      $('downmsg').textContent = '倒れた……';
+      $('retry').style.display = 'none';
+      if (document.pointerLockElement && !player.touch) {} // 見回しはそのまま
+    },
+    onDownTick: (t, wait, rule) => {
+      if (rule === 'team' && t < wait) $('downsub').textContent = `仲間を待っている……　あと${Math.ceil(wait - t)}秒`;
+      else if (t >= wait) { $('downsub').textContent = player.touch ? '' : 'クリック か E でも、やり直せる'; $('retry').style.display = 'inline-block'; }
+      else $('downsub').textContent = '';
+    },
+    onRespawn: () => {
+      Object.assign(P, { x: level.start.x, z: level.start.z, yaw: Math.PI / 2, pitch: 0, y: P.eye });
+      document.body.classList.remove('down'); drawHp(); SND.rise();
+      toast('……気がつくと、さっきの廊下にいた', 2.5);
+    },
+    onRevive: () => { document.body.classList.remove('down'); drawHp(); SND.rise(); toast('仲間に助け起こされた', 2); },
+  });
+  drawHp();
+  $('retry').addEventListener('click', (e) => { e.stopPropagation(); life.respawn(); });
+  $('retry').addEventListener('pointerdown', (e) => e.stopPropagation());
 
   // 前回の続き（ページが新しくなったとき用）
   if (saved && saved.map === MAP_URL && typeof saved.x === 'number') {
@@ -87,13 +115,14 @@ async function boot(saved) {
     applyWorld(world, saved.world);
     if (Array.isArray(saved.inv)) P.inv = saved.inv;
     if (typeof saved.battery === 'number') P.battery = saved.battery;
+    if (typeof saved.hp === 'number' && saved.hp > 0) P.hp = saved.hp;
     (saved.seen || []).forEach(i => { mini.seen[i] = 1; });
     torchOn = saved.torch !== false;
   }
   if (!world.items.length) items.placeAll();   // 鍵や電池を、毎回ちがう場所に置く
   let fresh = false;   // 「もう一度」を押したら、次は最初から
   window.claude?.hot?.snapshot?.(() => fresh ? {} : ({
-    inv: P.inv, battery: P.battery,
+    inv: P.inv, battery: P.battery, hp: P.hp,
     map: MAP_URL, x: P.x, z: P.z, yaw: P.yaw, pitch: P.pitch, torch: torchOn,
     seen: [...mini.seen.keys()].filter(i => mini.seen[i]), world: snapshotWorld(world),
   }));
@@ -197,6 +226,13 @@ async function boot(saved) {
   dev.cycle(K, '影法師の数', ['0', '1', '3', '5', '8'], () => String(kage.opt.count), (v) => kage.setCount(+v));
   dev.toggle(K, '影法師を止める', () => kage.opt.frozen, (v) => { kage.opt.frozen = v; });
   dev.action(K, '影法師をぜんぶ消す', () => kage.clear());
+  const LF = '体力';
+  dev.action(LF, '体力を満タン', () => { life.heal(); drawHp(); });
+  dev.action(LF, '体力を1つ減らす', () => { P.invulnT = 0; if (life.damage(1, 'dev')) { SND.sting(); hurt(); } });
+  dev.toggle(LF, '無敵', () => life.opt.godMode, (v) => { life.opt.godMode = v; });
+  dev.action(LF, '今すぐ倒れる', () => { P.invulnT = 0; life.down(); });
+  dev.action(LF, '仲間に助け起こされる', () => life.revive('dev'), 'マルチの助け起こしの確認用');
+  dev.cycle(LF, '倒れたあと', ['一人用：やり直し', 'マルチ用：仲間を待つ'], () => life.opt.rule === 'team' ? 'マルチ用：仲間を待つ' : '一人用：やり直し', (v) => { life.opt.rule = v.startsWith('マルチ') ? 'team' : 'solo'; });
   dev.toggle(K, '隠れていても見つかる', () => kage.opt.seeHidden, (v) => { kage.opt.seeHidden = v; }, '隠れる仕組みの確認用');
   dev.action(WP, 'いちばん近いロッカー', () => {
     let best = null, bd = 1e9;
@@ -239,6 +275,7 @@ async function boot(saved) {
   addEventListener('keydown', (e) => {
     if (e.code === 'KeyP' && (playing || dev.isOpen())) { dev.setOpen(!dev.isOpen()); return; }
     if (!playing) return;
+    if (P.life === 'down') { if ($('retry').style.display !== 'none' && (e.code === 'KeyE' || e.code === 'Space' || e.code === 'KeyR')) life.respawn(); return; }
     if (P.hiding && (e.code === 'KeyE' || e.code === 'Space')) { exitHide(); return; }
     if (e.code === 'KeyE') interact();
     if (e.code === 'KeyF') toggleTorch();
@@ -247,9 +284,11 @@ async function boot(saved) {
   });
   // スマホのボタン
   $('fl').addEventListener('pointerdown', (e) => { e.stopPropagation(); toggleTorch(); });
-  $('act').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (P.hiding) exitHide(); else interact(); });
+  $('act').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (P.life === 'down') return; if (P.hiding) exitHide(); else interact(); });
   $('mp').addEventListener('pointerdown', (e) => { e.stopPropagation(); $('hud').classList.toggle('hide'); });
-  canvas.addEventListener('click', () => { if (playing && document.pointerLockElement === canvas) { if (P.hiding) exitHide(); else interact(); } });
+  canvas.addEventListener('click', () => {
+    if (P.life === 'down' && $('retry').style.display !== 'none') { life.respawn(); return; }
+    if (playing && document.pointerLockElement === canvas && P.life === 'ok') { if (P.hiding) exitHide(); else interact(); } });
 
   function findFocus() {
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
@@ -301,7 +340,8 @@ async function boot(saved) {
     $('bat').classList.toggle('low', P.battery < 20);
 
     if (playing) {
-      focus = P.hiding ? null : findFocus();
+      life.update(dt);
+      focus = (P.hiding || P.life !== 'ok') ? null : findFocus();
       const lb = focus ? focus.label(P) : '';
       $('prompt').textContent = focus ? (player.touch ? lb : `E / クリック：${lb}`) : '';
       $('act').classList.toggle('on', !!focus);

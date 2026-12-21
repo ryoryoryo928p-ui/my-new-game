@@ -130,7 +130,7 @@ export function createKagebo(scene, level, world, hooks) {
       // いちばん近い、隠れていないプレイヤーを狙う
       let tgt = null, dist = 1e9;
       for (const p of players) {
-        if (p.hidden && !opt.seeHidden) continue;
+        if ((p.hidden && !opt.seeHidden) || p.down) continue;   // 隠れている人と倒れている人は狙わない
         const d = Math.hypot(p.x - e.x, p.z - e.z); if (d < dist) { dist = d; tgt = p; }
       }
       // 追っていた相手が隠れたら：近くで見ていた影は、隠れ場所の前でしばらく待ちぶせる

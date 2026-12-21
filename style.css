@@ -89,3 +89,13 @@ body.won #hud,body.won #prompt,body.won #cross,body.won .tb,body.won #act,body.w
   box-shadow:inset 0 0 120px 60px #000}
 body.hiding #hideov{display:block}
 body.hiding #cross{display:none}
+/* 体力と、倒れたとき */
+#hp{font-size:18px;color:#ff5a6a;letter-spacing:2px;text-shadow:0 1px 3px #000;margin-top:2px}
+#downov{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;pointer-events:none;z-index:8;background:radial-gradient(ellipse at center,#0000 25%,#300a 70%,#000e 100%)}
+body.down #downov{display:flex}
+body.down #view{filter:grayscale(.85) brightness(.7)}
+#downov p{margin:0;color:#e8d8d8;text-shadow:0 2px 6px #000}
+#downmsg{font-size:34px;letter-spacing:.3em;text-indent:.3em;color:#ff8a8a!important}
+#downsub{font-size:15px}
+#retry{display:none;pointer-events:auto;margin-top:12px;padding:12px 30px;border:1px solid #fff6;border-radius:6px;background:#000a;font-weight:400;cursor:pointer;font-size:16px}
+body.down #prompt,body.down #cross,body.down #act{display:none!important}
