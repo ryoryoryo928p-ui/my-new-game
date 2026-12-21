@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>怪異の見た目（案）</title>
+<meta name="claude:search" content="ホラーゲーム「廃校」に出す怪異のドット絵の見本帳。影法師の3案、どのステージにも出る雑魚、学校の七不思議を、暗い廊下に置いた見え方と懐中電灯で照らした見え方で見比べられる。">
+<style>
+:root{color-scheme:dark;--bg:#07080b;--ink:#e6e3da;--sub:#8f97a6;--line:#1d212a;--acc:#ffd76a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+header{padding:36px 20px 10px;max-width:1240px;margin:0 auto}
+h1{font-size:40px;line-height:1.05;margin:0 0 10px;letter-spacing:.08em}
+header p{margin:0;color:var(--sub);max-width:70ch}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.bar button{font:inherit;font-size:15px;color:var(--ink);background:#151922;border:1px solid #fff3;border-radius:6px;padding:10px 16px;min-height:44px;cursor:pointer}
+.bar button.on{border-color:var(--acc);color:var(--acc)}
+section{max-width:1240px;margin:0 auto;padding:18px 20px 8px}
+h2{font-size:22px;margin:18px 0 4px}
+section>p{margin:0 0 12px;color:var(--sub)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.card{background:#0d0f14;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.card canvas{display:block;width:100%;height:auto;image-rendering:pixelated;background:#000}
+.card .t{padding:10px 12px 12px}
+.card b{font-size:17px}
+.card .tag{display:inline-block;margin-left:8px;font-size:12px;color:var(--acc);border:1px solid #ffd76a55;border-radius:4px;padding:0 6px}
+.card p{margin:4px 0 0;font-size:14px;color:var(--sub)}
+footer{max-width:1240px;margin:0 auto;padding:20px;color:var(--sub);font-size:13px}
+</style>
+</head>
+<body>
+<header>
+<h1>怪異の見た目（案）</h1>
+<p>廃校の暗い廊下に置いたときの見え方です。上のボタンで、懐中電灯を当てたときの見え方に切りかえられます。気に入った絵の記号（A、B、Cなど）を教えてください。</p>
+<div class="bar"><button id="dark" class="on">暗い廊下で見る</button><button id="lit">懐中電灯を当てる</button><button id="near">近くで見る</button></div>
+</header>
+<section><h2>影法師（どこにでも出る雑魚。光を当てると消える）</h2><p>最初に作る怪異。3つの案から選んでください。</p><div class="grid" id="g1"></div></section>
+<section><h2>ほかの雑魚の案</h2><p>どのステージにも出る。</p><div class="grid" id="g2"></div></section>
+<section><h2>学校の七不思議の案</h2><p>廃校だけに出る。まだ作らない、見た目の方向性の確認用。</p><div class="grid" id="g3"></div></section>
+<footer>すべて試作の絵です。色や形はあとで変えられます。</footer>
+<script>
+{
+// 1文字=1ドット、'.'は透明。e は暗い中でも光る色（目など）
+const K = [
+ {g:'g1', id:'A', name:'影法師 A', tag:'人の形', note:'背の高い、のっぺりした人の影。白い目だけが光る。', glow:'#f4f4e8',
+  pal:{k:'#050507',d:'#0e0e14',e:'#f4f4e8'},
+  art:['....kkkk....','...kkkkkk...','..kkkkkkkk..','..kkekkekk..','..kkkkkkkk..','...kkkkkk...','....kkkk....','..kkkkkkkk..','.kkkkkkkkkk.','kkkkkkkkkkkk','kkkkkkkkkkkk','kkdkkkkkkdkk','kk.kkkkkk.kk','kk.kkkkkk.kk','kk.kkkkkk.kk','kd.kkkkkk.dk','k..kkkkkk..k','k..kkkkkk..k','...kkkkkk...','...kkkkkk...','...kkk.kkk..','...kkk.kkk..','...kkk.kkk..','...kkk.kkk..','...kkk.kkk..','..dkkk.kkkd.','..kkkk.kkkk.']},
+ {g:'g1', id:'B', name:'影法師 B', tag:'ゆらめく', note:'輪郭がにじんで、ゆらゆら揺れる細長い影。目はない。', wobble:true,
+  pal:{k:'#040406',d:'#101018',m:'#1c1c26'},
+  art:['.....mdm.....','....dkkkd....','...dkkkkkd...','...kkkkkkk...','...kkkkkkk...','...dkkkkkd...','....mkkkm....','...dkkkkkd...','..dkkkkkkkd..','.mkkkkkkkkkm.','.dkkkkkkkkkd.','mkkkkkkkkkkkm','dkkdkkkkkdkkd','kkm.kkkkk.mkk','kd..kkkkk..dk','km..kkkkk..mk','k...dkkkd...k','m...kkkkk...m','....kkkkk....','....dkkkd....','....kkkkk....','...mkkkkkm...','...dkkkkkd...','...kkkkkkk...','..mkkkkkkkm..','..dkdkkkdkd..','.m.m.mkm.m.m.']},
+ {g:'g1', id:'C', name:'影法師 C', tag:'子どもの影', note:'帽子をかぶった小さな影。赤い目。背が低く、机の陰にまぎれる。', glow:'#ff3b3b',
+  pal:{k:'#050507',d:'#0e0e14',e:'#ff3b3b'},
+  art:['...kkkkkk...','..kkkkkkkk..','kkkkkkkkkkkk','..kkkkkkkk..','..kekkkkek..','..kkkkkkkk..','...kkkkkk...','....kkkk....','..kkkkkkkk..','.kkkkkkkkkk.','.kkkkkkkkkk.','.k.kkkkkk.k.','.k.kkkkkk.k.','.d.kkkkkk.d.','...kkkkkk...','...kkkkkk...','...kk..kk...','...kk..kk...','...kk..kk...','..kkk..kkk..']},
+ {g:'g2', id:'D', name:'這い寄る手', tag:'塩で追い払う', note:'床や壁の隙間から伸びてくる、白っぽい手。',
+  pal:{w:'#d8d2c4',s:'#a39c8c',k:'#2a2622',n:'#6a4a4a'},
+  art:['..w..w..w...','..w..w..w.w.','..w..w..w.w.','.ww.ww.ww.w.','.wwwwwwwwww.','.wwwwwwwwwws','.swwwwwwwws.','..swwwwwws..','...wwwwwws..','...wwwwws...','...swwwws...','....wwws....','....wwws....','....swws....','.....ws.....','kkkkwwskkkkk','kkkkkkkkkkkk']},
+ {g:'g2', id:'E', name:'さまよう人影', tag:'音に反応', note:'うつむいて歩き回る人。顔は見えない。しゃがんでやり過ごす。',
+  pal:{k:'#16161c',g:'#2c2c36',h:'#0a0a0c',s:'#4a4a56'},
+  art:['....hhhh....','...hhhhhh...','...hhhhhh...','..hhhhhhhh..','..hhghhhhh..','...hgggh....','....ggg.....','..gggggggg..','.gggggggggg.','.gg.gggg.gg.','.gg.gggg.gg.','.gs.gggg.sg.','.g..gggg..g.','.s..gggg..s.','....kkkk....','....kkkk....','....kk.kk...','....kk.kk...','....kk.kk...','...kkk.kkk..']},
+ {g:'g2', id:'F', name:'囁き声', tag:'画面が乱れる', note:'暗がりに口だけが浮かぶ。近づくと画面にノイズが走る。', glow:'#c43050',
+  pal:{r:'#c43050',w:'#e8e0d0',k:'#1a0508',d:'#5a1020'},
+  art:['............','............','............','............','..dddddddd..','.drrrrrrrrd.','drwwwwwwwwrd','drkwkwkwkkrd','drkkkkkkkkrd','drkwkwkwkwrd','.drwwwwwwrd.','..dddddddd..','............','............']},
+ {g:'g3', id:'G', name:'人体模型', tag:'七不思議', note:'理科室から歩いてくる。半分だけ中身が見えている。',
+  pal:{f:'#d9b896',r:'#a8323a',p:'#d86a7a',b:'#5a7ab0',k:'#1a1a1a',w:'#e8e4d8'},
+  art:['....fffr....','...ffffrr...','...fkfrkr...','...ffffrr...','....ffrr....','.....fr.....','..fffffrrr..','.ffffffprrr.','.fffffbprrr.','.ff.ffprr.rr','.ff.ffbpr.rr','.ff.fffrr.rr','.f..ffprr..r','.f..ffffr..r','....ffffrr..','....ff.rr...','....ff.rr...','....ff.rr...','....ff.rr...','...fff.rrr..']},
+ {g:'g3', id:'H', name:'トイレの花子さん', tag:'七不思議', note:'おかっぱに赤いスカート。個室の扉の向こうにいる。',
+  pal:{k:'#0c0c0c',f:'#efe6da',w:'#f0f0f0',r:'#b01c28',d:'#6a0e16',s:'#d8d0c0'},
+  art:['...kkkkkk...','..kkkkkkkk..','.kkkkkkkkkk.','.kkffffffkk.','.kkfkffkfkk.','.kkffffffkk.','.kkkffffkkk.','.kk..ff..kk.','...wwwwww...','..wwwwwwww..','..fwwwwwwf..','..fwwwwwwf..','...rrrrrr...','..rrrrrrrr..','.rrrrrrrrrr.','.ddrrrrrrdd.','....ff.ff...','....ff.ff...','....ss.ss...']},
+ {g:'g3', id:'I', name:'笑う肖像画', tag:'七不思議', note:'廊下の額縁。目が合うと口が開いて笑う。',
+  pal:{g:'#b08a3a',d:'#6a5020',b:'#2a2418',f:'#c8b090',k:'#111',r:'#8a1a1a',w:'#e8e0d0'},
+  art:['gggggggggggggg','gdddddddddddddg','gdbbbbbbbbbbdg','gdbbbkkkkbbbdg','gdbbkkkkkkbbdg','gdbbkffffkbbdg','gdbbfkffkfbbdg','gdbbffffffbbdg','gdbbfrwwrfbbdg','gdbbfrrrrfbbdg','gdbbbffffbbbdg','gdbbkkkkkkbbdg','gdbkkkkkkkkbdg','gdddddddddddddg','gggggggggggggg']},
+];
+const pad = (a) => { const w = Math.max(...a.map(r => r.length)); return a.map(r => r.padEnd(w, '.').slice(0, w)); };
+let mode = 'dark';
+const sprite = (k) => {
+  const a = pad(k.art), c = document.createElement('canvas'); c.width = a[0].length; c.height = a.length;
+  const g = c.getContext('2d'); a.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.' && k.pal[ch]) { g.fillStyle = k.pal[ch]; g.fillRect(x, y, 1, 1); } }));
+  return c;
+};
+const glowOnly = (k) => {   // 目など、暗い中でも見える色だけの絵
+  const a = pad(k.art), c = document.createElement('canvas'); c.width = a[0].length; c.height = a.length;
+  const g = c.getContext('2d'); a.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'e' || (k.glow && k.pal[ch] === k.glow)) { g.fillStyle = k.pal[ch]; g.fillRect(x, y, 1, 1); } }));
+  return c;
+};
+// 暗い廊下（120×80 のドット絵）
+function corridor(g, lit) {
+  const W = 120, H = 80;
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  const wall = lit ? '#5e5a4e' : '#121318', low = lit ? '#2f3a32' : '#0b0e0c', floor = lit ? '#3c3e38' : '#0c0d0c', ceil = lit ? '#4a483f' : '#0a0a0a';
+  g.fillStyle = ceil; g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(72, 30); g.lineTo(48, 30); g.fill();
+  g.fillStyle = floor; g.beginPath(); g.moveTo(0, H); g.lineTo(W, H); g.lineTo(72, 50); g.lineTo(48, 50); g.fill();
+  g.fillStyle = wall; g.beginPath(); g.moveTo(0, 0); g.lineTo(48, 30); g.lineTo(48, 50); g.lineTo(0, H); g.fill();
+  g.beginPath(); g.moveTo(W, 0); g.lineTo(72, 30); g.lineTo(72, 50); g.lineTo(W, H); g.fill();
+  g.fillStyle = low; g.beginPath(); g.moveTo(0, 56); g.lineTo(48, 44); g.lineTo(48, 50); g.lineTo(0, H); g.fill();
+  g.beginPath(); g.moveTo(W, 56); g.lineTo(72, 44); g.lineTo(72, 50); g.lineTo(W, H); g.fill();
+  g.fillStyle = '#000'; g.fillRect(48, 30, 24, 20);
+  g.fillStyle = lit ? '#6a4a2a' : '#140e08'; g.fillRect(10, 22, 8, 40); g.fillRect(102, 22, 8, 40);   // 扉
+  g.fillStyle = '#1fa65a'; g.fillRect(56, 26, 8, 3);   // 非常口
+}
+function draw(k, cv) {
+  const near = mode === 'near', lit = mode === 'lit' || near;
+  const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+  corridor(g, lit);
+  const s = sprite(k), sc = near ? Math.min(2.6, 70 / s.height) : 1.15;
+  const w = Math.round(s.width * sc), h = Math.round(s.height * sc), x = 60 - w / 2, y = (near ? 76 : 56) - h;
+  if (lit) {
+    // 懐中電灯の円
+    const r = g.createRadialGradient(60, 46, 4, 60, 46, 46); r.addColorStop(0, 'rgba(255,240,210,.35)'); r.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 120, 80);
+    if (k.g === 'g1' && !near) {   // 影法師は光でくずれていく
+      g.globalAlpha = 0.45; g.drawImage(s, x, y, w, h);
+      g.globalAlpha = 1; g.fillStyle = 'rgba(255,240,210,.5)';
+      for (let i = 0; i < 26; i++) g.fillRect(x + Math.random() * w, y + Math.random() * h, 1, 1);
+      g.globalAlpha = 1;
+    } else g.drawImage(s, x, y, w, h);
+  } else {
+    g.globalAlpha = k.g === 'g1' ? 0.92 : 0.5; g.drawImage(s, x, y, w, h); g.globalAlpha = 1;
+    g.drawImage(glowOnly(k), x, y, w, h);
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 0, 120, 80);
+    g.drawImage(glowOnly(k), x, y, w, h);
+  }
+}
+const cards = [];
+for (const k of K) {
+  const el = document.createElement('div'); el.className = 'card';
+  el.innerHTML = '<canvas width="120" height="80"></canvas><div class="t"><b></b><span class="tag"></span><p></p></div>';
+  el.querySelector('b').textContent = k.id + '　' + k.name;
+  el.querySelector('.tag').textContent = k.tag;
+  el.querySelector('p').textContent = k.note;
+  document.getElementById(k.g).appendChild(el);
+  cards.push([k, el.querySelector('canvas')]);
+}
+const all = () => cards.forEach(([k, c]) => draw(k, c));
+for (const id of ['dark', 'lit', 'near']) document.getElementById(id).addEventListener('click', () => {
+  mode = id; document.querySelectorAll('.bar button').forEach(b => b.classList.toggle('on', b.id === id)); all();
+});
+all();
+// ゆらめく影（B）は少し動かす
+setInterval(() => { if (mode !== 'dark') return; cards.forEach(([k, c]) => { if (k.wobble) { const g = c.getContext('2d'); draw(k, c); g.drawImage(c, 0, 0); c.style.transform = `translateX(${(Math.random() - 0.5) * 1.5}px)`; } }); }, 180);
+}
+</script>
+</body>
+</html>
