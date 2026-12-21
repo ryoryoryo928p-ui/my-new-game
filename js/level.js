@@ -1,0 +1,387 @@
+// マップのデータ（data/*.json）から、建物・家具・扉・小物を組み立てる。
+// マップを差し替えたいときは JSON を差し替えるだけでよい（このファイルは「どう建てるか」だけを持つ）。
+import * as THREE from '../vendor/three.module.js';
+import * as T from './tex.js';
+import { SPRITES, spriteCanvas } from './sprites.js';
+
+const SOLID = new Set(['#', 'W', 'E', 'S']);
+const DOOR = new Set(['D', 'L']);
+
+export function buildLevel(scene, map) {
+  const rows = map.rows, H = rows.length, W = rows[0].length;
+  const WH = map.wallHeight || 3;
+  const at = (x, y) => (y < 0 || y >= H || x < 0 || x >= W) ? '#' : rows[y][x];
+
+  // どのマスがどの部屋か
+  const roomGrid = new Int16Array(W * H).fill(-1);
+  map.rooms.forEach((r, i) => {
+    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) roomGrid[y * W + x] = i;
+  });
+  const roomAt = (x, z) => {
+    const cx = Math.floor(x), cy = Math.floor(z);
+    if (cx < 0 || cy < 0 || cx >= W || cy >= H) return null;
+    const i = roomGrid[cy * W + cx];
+    return i >= 0 ? map.rooms[i] : null;
+  };
+
+  // ---------- 材質 ----------
+  const lam = (o) => new THREE.MeshLambertMaterial(o);
+  const M = {
+    wall: [0, 1, 2, 3].map(s => lam({ map: T.toTex(T.wallCanvas(20 + s)) })),
+    win: lam({ map: T.toTex(T.windowCanvas()), emissive: 0xffffff, emissiveMap: T.toTex(T.windowGlow()), emissiveIntensity: 0.9 }),
+    lintel: lam({ color: 0x8f8a79 }),
+    corridor: lam({ map: T.toTex(T.corridorFloor()) }),
+    wood: lam({ map: T.toTex(T.woodFloor()) }),
+    tile: lam({ map: T.toTex(T.tileFloor()) }),
+    concrete: lam({ map: T.toTex(T.concreteFloor()) }),
+    ceiling: lam({ map: T.toTex(T.ceilingCanvas(), W, H) }),
+    door: lam({ map: T.toTex(T.doorCanvas()) }),
+    glassDoor: lam({ map: T.toTex(T.doorCanvas(true)), emissive: 0x0a1428, emissiveIntensity: 1 }),
+    deskTop: lam({ map: T.toTex(T.deskTop()) }),
+    metal: lam({ color: 0x5a5d60 }),
+    darkMetal: lam({ color: 0x2e3032 }),
+    cabinet: lam({ color: 0x7e8a84 }),
+    brown: lam({ color: 0x5a3d24 }),
+    darkWood: lam({ color: 0x3e2a1a }),
+    white: lam({ color: 0xcfcabb }),
+    curtain: lam({ color: 0x9fb8a8, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
+    black: lam({ color: 0x1c1c1e }),
+    sofa: lam({ color: 0x4a1f1f }),
+    cardboard: lam({ color: 0x8a6c44 }),
+    partition: lam({ color: 0x8a9aa6 }),
+    step: lam({ color: 0x6d6a62 }),
+    lamp: lam({ color: 0xd8d8d0, emissive: 0xffffff, emissiveIntensity: 0 }),
+    lampOn: lam({ color: 0xd8d8d0, emissive: 0xe8f0ff, emissiveIntensity: 0 }),
+    exit: new THREE.MeshBasicMaterial({ map: T.toTex(T.exitSignCanvas()) }),
+  };
+
+  // ---------- 箱はまとめて描く（同じ材質の箱を1つの InstancedMesh に） ----------
+  const unit = new THREE.BoxGeometry(1, 1, 1);
+  const batches = new Map();
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  function box(mat, x, y, z, sx, sy, sz, ry = 0) {
+    e.set(0, ry, 0); q.setFromEuler(e);
+    m4.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sz));
+    if (!batches.has(mat)) batches.set(mat, []);
+    batches.get(mat).push(m4.clone());
+  }
+  const aabbs = [];   // 家具の当たり判定（床から見た四角）
+  function solid(x0, z0, x1, z1) { aabbs.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1) }); }
+
+  // ---------- 壁 ----------
+  const wallGeo = new THREE.BoxGeometry(1, WH, 1);
+  const wallLists = { wall: [[], [], [], []], win: [] };
+  const open = (c) => c !== '#' && c !== 'W';
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const c = at(x, y);
+    if (c !== '#' && c !== 'W') continue;
+    let near = false;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (open(at(x + dx, y + dy))) near = true;
+    if (!near) continue;
+    if (c === 'W') wallLists.win.push([x, y]); else wallLists.wall[(x * 7 + y * 13) % 4].push([x, y]);
+  }
+  const placeWalls = (list, mat) => {
+    if (!list.length) return;
+    const im = new THREE.InstancedMesh(wallGeo, mat, list.length);
+    list.forEach(([x, y], i) => { m4.makeTranslation(x + 0.5, WH / 2, y + 0.5); im.setMatrixAt(i, m4); });
+    scene.add(im);
+  };
+  wallLists.wall.forEach((l, i) => placeWalls(l, M.wall[i]));
+  placeWalls(wallLists.win, M.win);
+
+  // ---------- 床と天井 ----------
+  const floorLists = new Map();
+  const floorMat = (x, y) => {
+    const r = roomAt(x + 0.5, y + 0.5);
+    if (!r || r.type === 'stairs') return M.corridor;
+    return { toilet: M.tile, entrance: M.concrete, science: M.tile, storage: M.concrete }[r.type] || M.wood;
+  };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const c = at(x, y);
+    if (c === '#' || c === 'W') continue;
+    const mat = c === 'E' ? M.concrete : floorMat(x, y);
+    if (!floorLists.has(mat)) floorLists.set(mat, []);
+    floorLists.get(mat).push([x, y]);
+  }
+  const plane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  for (const [mat, list] of floorLists) {
+    const im = new THREE.InstancedMesh(plane, mat, list.length);
+    list.forEach(([x, y], i) => { m4.makeTranslation(x + 0.5, 0, y + 0.5); im.setMatrixAt(i, m4); });
+    scene.add(im);
+  }
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, H).rotateX(Math.PI / 2), M.ceiling);
+  ceil.position.set(W / 2, WH, H / 2);
+  scene.add(ceil);
+
+  // ---------- 扉 ----------
+  const doors = [];
+  const doorGeo = new THREE.BoxGeometry(1, 2.1, 0.06);
+  const interactables = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const c = at(x, y);
+    if (!DOOR.has(c) && c !== 'E') continue;
+    const horiz = SOLID.has(at(x - 1, y)) || at(x - 1, y) === 'W' || DOOR.has(at(x - 1, y)) || at(x - 1, y) === 'E';
+    const glass = c === 'E';
+    const hgt = glass ? 2.5 : 2.1;
+    box(M.lintel, x + 0.5, hgt + (WH - hgt) / 2, y + 0.5, horiz ? 1 : 1, WH - hgt, horiz ? 1 : 1);
+    const mesh = new THREE.Mesh(glass ? new THREE.BoxGeometry(1, 2.5, 0.08) : doorGeo, glass ? M.glassDoor : M.door);
+    mesh.position.set(x + 0.5, hgt / 2, y + 0.5);
+    if (!horiz) mesh.rotation.y = Math.PI / 2;
+    scene.add(mesh);
+    const d = { x, y, horiz, mesh, locked: c === 'L' || glass, glass, open: 0, target: 0 };
+    doors.push(d);
+    interactables.push({
+      x: x + 0.5, z: y + 0.5, door: d,
+      label: () => d.locked ? (d.glass ? '玄関のガラス戸' : '扉') : (d.target ? '閉める' : '開ける'),
+      act: () => {
+        if (d.locked) return d.glass ? '外は真っ暗だ。鍵がかかっていて開かない' : '鍵がかかっている';
+        d.target = d.target ? 0 : 1;
+        return d.target ? 'door-open' : 'door-close';
+      },
+    });
+  }
+  const doorAt = new Map(doors.map(d => [d.y * W + d.x, d]));
+
+  // ---------- 階段（今は上れない。2階・3階を足すときに、ここから次の階へつなぐ） ----------
+  for (const s of map.stairs || []) {
+    for (let k = 0; k < s.h; k++) {
+      const top = 1.6 * (k + 1) / s.h;       // 北に行くほど高い
+      const zRow = s.y + s.h - 1 - k;
+      box(M.step, s.x + s.w / 2, top / 2, zRow + 0.5, s.w, top, 1);
+    }
+    // 踊り場の先は暗い壁
+    box(M.darkMetal, s.x + s.w / 2, 2.3, s.y + 0.05, s.w, 1.4, 0.1);
+    // 手すり
+    box(M.metal, s.x - 0.05, 1.3, s.y + s.h / 2, 0.05, 0.05, s.h, 0);
+    interactables.push({
+      x: s.x + s.w / 2, z: s.y + s.h + 0.2, r: 1.6,
+      label: () => '階段（' + (s.to || '上の階') + '）',
+      act: () => '2階はまだ準備中。上は真っ暗だ',
+    });
+  }
+
+  // ---------- 家具 ----------
+  const R = T.rng(42);
+  const boards = [];
+  for (const r of map.rooms) furnish(r);
+
+  function desk(x, z, ry, knocked) {
+    if (knocked) {   // 倒れた机
+      box(M.deskTop, x, 0.32, z, 0.45, 0.04, 0.65, ry + 0.3);
+      box(M.metal, x + 0.2, 0.15, z, 0.04, 0.3, 0.6, ry + 0.3);
+      solid(x - 0.4, z - 0.4, x + 0.4, z + 0.4);
+      return;
+    }
+    box(M.deskTop, x, 0.7, z, 0.45, 0.03, 0.65, ry);
+    box(M.metal, x, 0.62, z, 0.4, 0.12, 0.6, ry);
+    for (const [dx, dz] of [[-0.18, -0.28], [0.18, -0.28], [-0.18, 0.28], [0.18, 0.28]]) box(M.metal, x + dx, 0.33, z + dz, 0.03, 0.66, 0.03);
+    // いす（机の東側）
+    const cx = x + 0.42;
+    box(M.deskTop, cx, 0.42, z, 0.38, 0.03, 0.38);
+    box(M.deskTop, cx + 0.19, 0.68, z, 0.03, 0.35, 0.36);
+    for (const [dx, dz] of [[-0.16, -0.16], [0.16, -0.16], [-0.16, 0.16], [0.16, 0.16]]) box(M.metal, cx + dx, 0.21, z + dz, 0.025, 0.42, 0.025);
+    solid(x - 0.25, z - 0.34, cx + 0.22, z + 0.34);
+  }
+  function board(r, words) {
+    const tex = T.toTex(T.boardCanvas(r.x * 3 + 1, words));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(4, 1.25), lam({ map: tex }));
+    m.position.set(r.x + 0.02, 1.55, r.y + r.h / 2);
+    m.rotation.y = Math.PI / 2;
+    scene.add(m);
+    box(M.darkWood, r.x + 0.06, 0.88, r.y + r.h / 2, 0.12, 0.04, 4);   // チョーク置き
+  }
+
+  function furnish(r) {
+    const x0 = r.x, z0 = r.y, x1 = r.x + r.w, z1 = r.y + r.h, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    switch (r.type) {
+      case 'classroom': {
+        board(r, r.id === '1-3' ? 'かえれない' : (r.id === '1-5' ? 'みんな　どこ' : ''));
+        box(M.brown, x0 + 1.3, 0.45, cz, 0.6, 0.9, 1.2);   // 教卓
+        solid(x0 + 1.0, cz - 0.6, x0 + 1.6, cz + 0.6);
+        for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
+          const v = R();
+          if (v < 0.07) continue;                           // ぬけた席
+          desk(x0 + 2.8 + i * 1.2, z0 + 1.0 + j * 1.5, (R() - 0.5) * 0.15, v > 0.93);
+        }
+        // うしろのロッカー
+        box(M.cabinet, x1 - 0.3, 0.55, cz, 0.5, 1.1, r.h - 1.2);
+        solid(x1 - 0.55, z0 + 0.6, x1, z1 - 0.6);
+        break;
+      }
+      case 'staff': {
+        for (const iz of [z0 + 2.2, z0 + 5.2]) {
+          box(M.metal, cx, 0.36, iz, 6, 0.72, 1.4);
+          box(M.deskTop, cx, 0.73, iz, 6.05, 0.03, 1.45);
+          solid(cx - 3, iz - 0.7, cx + 3, iz + 0.7);
+          for (let k = 0; k < 6; k++) { box(M.white, cx - 2.6 + k * 1.0 + R() * 0.2, 0.8, iz - 0.3 + R() * 0.5, 0.25, 0.08 + R() * 0.15, 0.32, R()); }
+        }
+        box(M.cabinet, x0 + 0.3, 0.9, cz, 0.5, 1.8, r.h - 2);
+        solid(x0, z0 + 1, x0 + 0.55, z1 - 1);
+        break;
+      }
+      case 'principal': {
+        box(M.darkWood, cx, 0.4, z0 + 1.6, 2.0, 0.8, 0.9);
+        solid(cx - 1, z0 + 1.15, cx + 1, z0 + 2.05);
+        for (const sx of [cx - 1.5, cx + 1.5]) { box(M.sofa, sx, 0.25, cz + 1.2, 0.8, 0.5, 2.0); box(M.sofa, sx + (sx < cx ? -0.35 : 0.35), 0.55, cz + 1.2, 0.15, 0.5, 2.0); solid(sx - 0.45, cz + 0.2, sx + 0.45, cz + 2.2); }
+        box(M.darkWood, cx, 0.22, cz + 1.2, 1.2, 0.44, 1.4); solid(cx - 0.6, cz + 0.5, cx + 0.6, cz + 1.9);
+        break;
+      }
+      case 'entrance': {
+        for (let k = 0; k < 4; k++) {
+          const x = x0 + 2 + k * 2.6;
+          box(M.darkWood, x, 0.9, z0 + 3.5, 0.45, 1.8, 4);
+          for (let s = 0; s < 5; s++) box(M.black, x, 0.2 + s * 0.35, z0 + 3.5, 0.47, 0.02, 3.9);
+          solid(x - 0.25, z0 + 1.5, x + 0.25, z0 + 5.5);
+        }
+        box(M.metal, x1 - 0.6, 0.3, z1 - 1.6, 0.4, 0.6, 0.4); solid(x1 - 0.8, z1 - 1.8, x1 - 0.4, z1 - 1.4);  // かさ立て
+        break;
+      }
+      case 'nurse': {
+        for (const bz of [z0 + 1.4, z0 + 4.0]) {
+          box(M.metal, x1 - 1.1, 0.25, bz, 1.9, 0.5, 0.9);
+          box(M.white, x1 - 1.1, 0.55, bz, 1.9, 0.12, 0.88);
+          box(M.white, x1 - 1.85, 0.75, bz, 0.35, 0.12, 0.6);
+          solid(x1 - 2.1, bz - 0.45, x1, bz + 0.45);
+          const cur = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.7), M.curtain);
+          cur.position.set(x1 - 1.1, 1.15, bz + 0.75);
+          scene.add(cur);
+        }
+        box(M.white, x0 + 0.35, 0.9, z1 - 2, 0.5, 1.8, 2.5); solid(x0, z1 - 3.25, x0 + 0.6, z1 - 0.75);
+        box(M.metal, x0 + 2, 0.36, z0 + 1.2, 1.2, 0.72, 0.6); solid(x0 + 1.4, z0 + 0.9, x0 + 2.6, z0 + 1.5);
+        break;
+      }
+      case 'science': {
+        for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+          const x = x0 + 2.5 + i * 4.2, z = z0 + 2.2 + j * 3.4;
+          box(M.white, x, 0.4, z, 2.2, 0.8, 1.2);
+          box(M.black, x, 0.82, z, 2.3, 0.05, 1.3);
+          box(M.metal, x, 0.95, z, 0.05, 0.25, 0.05);
+          solid(x - 1.15, z - 0.65, x + 1.15, z + 0.65);
+        }
+        box(M.darkWood, x1 - 0.3, 1.0, z0 + 2.5, 0.5, 2.0, 3.5); solid(x1 - 0.55, z0 + 0.75, x1, z0 + 4.25);
+        break;
+      }
+      case 'toilet': {
+        for (let k = 0; k < 3; k++) {
+          const z = z0 + 0.7 + k * 1.4;
+          box(M.partition, x1 - 1.6, 0.95, z + 0.7, 1.4, 1.8, 0.04);
+          box(M.white, x1 - 0.5, 0.25, z, 0.5, 0.4, 0.4);
+          solid(x1 - 0.8, z - 0.25, x1, z + 0.25);
+        }
+        box(M.partition, x1 - 2.3, 0.95, z0 + 0.7 + 1.4, 0.04, 1.8, 0.9);
+        solid(x1 - 2.35, z0 + 1.6, x1 - 2.25, z0 + 2.5);
+        for (let k = 0; k < 2; k++) { box(M.white, x0 + 0.3, 0.75, z0 + 2 + k * 1.2, 0.45, 0.2, 0.6); solid(x0, z0 + 1.7 + k * 1.2, x0 + 0.55, z0 + 2.3 + k * 1.2); }
+        break;
+      }
+      case 'storage': {
+        for (let k = 0; k < 9; k++) {
+          const x = x0 + 0.5 + R() * (r.w - 1), z = z0 + 1.5 + R() * (r.h - 2), s = 0.4 + R() * 0.4;
+          box(M.cardboard, x, s / 2, z, s, s, s, R());
+          solid(x - s / 2, z - s / 2, x + s / 2, z + s / 2);
+        }
+        break;
+      }
+    }
+  }
+
+  // ---------- 廊下：掲示板・蛍光灯 ----------
+  for (let x = 2; x < W - 2; x += 1) {
+    // 北の壁（y=9 の行）で、扉でないところに掲示板
+    for (const [wy, face] of [[9, 1], [13, -1]]) {
+      if (at(x, wy) !== '#' || at(x - 1, wy) !== '#' || at(x + 1, wy) !== '#') continue;
+      if (at(x, wy + face) !== '.' && at(x, wy + face) !== 'P') continue;
+      if ((x * 5 + wy) % 4 !== 0) continue;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.7), lam({ map: T.toTex(T.corkCanvas(x + wy)) }));
+      m.position.set(x + 0.5, 1.5, wy + 0.5 + face * 0.505);
+      if (face < 0) m.rotation.y = Math.PI;
+      scene.add(m);
+    }
+  }
+  const lamps = [];
+  for (let x = 4; x < W - 3; x += 5) {
+    box(M.lamp, x, WH - 0.04, 11.5, 1.2, 0.06, 0.18);
+  }
+  for (const r of map.rooms) if (r.type !== 'stairs') box(M.lamp, r.x + r.w / 2, WH - 0.04, r.y + r.h / 2, 1.2, 0.06, 0.18);
+
+  // ちらつく蛍光灯（廊下に1本だけ生きている）
+  for (const L of map.lights || []) {
+    const mesh = new THREE.Mesh(unit, M.lampOn.clone());
+    mesh.scale.set(1.2, 0.06, 0.18); mesh.position.set(L.x, WH - 0.04, L.y);
+    scene.add(mesh);
+    const pl = new THREE.PointLight(0xdfe8ff, 0, 9, 1.6);
+    pl.position.set(L.x, WH - 0.3, L.y);
+    scene.add(pl);
+    lamps.push({ mesh, pl, t: 0, on: false });
+  }
+
+  // ---------- 非常口の誘導灯（ほんのり緑） ----------
+  for (const s of map.signs || []) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.2), M.exit);
+    let zz, ly;
+    if (s.hang) {            // 天井から下がっている（両面）
+      zz = s.y + 0.5; ly = 2.65;
+      m.material = M.exit.clone(); m.material.side = THREE.DoubleSide;
+      box(M.darkMetal, s.x, (WH + ly + 0.1) / 2, zz, 0.02, WH - ly - 0.1, 0.02);
+    } else {                 // 壁に付いている
+      const dz = s.dir === 'south' ? 0.51 : -0.51;
+      zz = s.y + 0.5 + dz; ly = 2.75;
+      if (s.dir === 'north') m.rotation.y = Math.PI;
+    }
+    m.position.set(s.x, ly, zz);
+    scene.add(m);
+    const pl = new THREE.PointLight(0x30ff80, 0.6, 5, 2);
+    pl.position.set(s.x, ly - 0.2, zz);
+    scene.add(pl);
+  }
+
+  // ---------- 小物のドット絵（縦に立つものはいつもこちらを向く） ----------
+  const billboards = [];
+  for (const p of map.props || []) {
+    const def = SPRITES[p.sprite];
+    if (!def) continue;
+    const c = spriteCanvas(def);
+    const w = c.width * def.size, h = c.height * def.size;
+    const mat = lam({ map: T.toTex(c), alphaTest: 0.5, side: THREE.DoubleSide });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    if (def.flat) { m.rotation.x = -Math.PI / 2; m.rotation.z = R() * 6; m.position.set(p.x, 0.01, p.y); }
+    else { m.position.set(p.x, h / 2, p.y); billboards.push(m); if (w > 0.3) solid(p.x - 0.2, p.y - 0.2, p.x + 0.2, p.y + 0.2); }
+    scene.add(m);
+  }
+
+  // ---------- 箱をまとめて置く ----------
+  for (const [mat, list] of batches) {
+    const im = new THREE.InstancedMesh(unit, mat, list.length);
+    list.forEach((mm, i) => im.setMatrixAt(i, mm));
+    scene.add(im);
+  }
+
+  // ---------- 当たり判定 ----------
+  function blocked(cx, cy) {
+    const c = at(cx, cy);
+    if (SOLID.has(c)) return true;
+    if (DOOR.has(c)) { const d = doorAt.get(cy * W + cx); return !d || d.open < 0.9; }
+    return false;
+  }
+
+  let start = { x: 1.5, z: 1.5 };
+  rows.forEach((row, y) => { const x = row.indexOf('P'); if (x >= 0) start = { x: x + 0.5, z: y + 0.5 }; });
+
+  function update(dt, t, camera) {
+    for (const d of doors) {
+      if (d.open === d.target) continue;
+      d.open += Math.sign(d.target - d.open) * dt * 2.2;
+      d.open = Math.max(0, Math.min(1, d.open));
+      const off = d.open * 0.9;
+      if (d.horiz) d.mesh.position.x = d.x + 0.5 + off; else d.mesh.position.z = d.y + 0.5 + off;
+    }
+    for (const L of lamps) {   // 不規則にちらつく
+      L.t -= dt;
+      if (L.t <= 0) { L.on = !L.on; L.t = L.on ? 0.05 + Math.random() * (Math.random() < 0.2 ? 2 : 0.25) : 0.04 + Math.random() * (Math.random() < 0.3 ? 3 : 0.2); }
+      L.pl.intensity = L.on ? 2.2 : 0;
+      L.mesh.material.emissiveIntensity = L.on ? 1.2 : 0;
+    }
+    for (const b of billboards) b.rotation.y = Math.atan2(camera.position.x - b.position.x, camera.position.z - b.position.z);
+  }
+
+  return { W, H, at, roomAt, blocked, aabbs, interactables, doors, start, update, map };
+}

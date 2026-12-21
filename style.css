@@ -1,22 +1,25 @@
-body {
-  margin: 0;
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background: #1e1e2e;
-  color: #eee;
-  font-family: sans-serif;
-}
-
-canvas {
-  background: #11111b;
-  border: 2px solid #555;
-  max-width: 100%;
-  touch-action: none;
-}
-
-.hint {
-  opacity: 0.7;
-}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:#e6e8ee;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}
+#hud{position:fixed;left:10px;top:10px;pointer-events:none}
+#hud.hide #mini{display:none}
+#mini{display:block;border:1px solid #fff3;background:#000a;image-rendering:pixelated;width:min(320px,40vw);height:auto}
+#where{margin-top:4px;font-size:13px;color:#c9cfdb;text-shadow:0 1px 3px #000}
+#cross{position:fixed;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:#fff6;pointer-events:none}
+#prompt{position:fixed;left:50%;top:58%;transform:translateX(-50%);font-size:15px;color:#fff;text-shadow:0 1px 4px #000;pointer-events:none;white-space:nowrap}
+#toast{position:fixed;left:50%;bottom:16%;transform:translateX(-50%);font-size:20px;letter-spacing:.15em;color:#f0e8d8;text-shadow:0 2px 8px #000;opacity:0;transition:opacity .5s;pointer-events:none;text-align:center;max-width:90vw}
+#hint{position:fixed;right:10px;bottom:8px;font-size:12px;color:#aab2c2;text-shadow:0 1px 3px #000;pointer-events:none;text-align:right}
+body.title #hud,body.title #cross,body.title #prompt,body.title #hint,body.title #toast,body.paused #cross,body.paused #prompt{display:none}
+#start{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px;background:radial-gradient(ellipse at 50% 40%,#10141c 0%,#000 70%)}
+body.title #start{display:flex}
+#start h1{font-size:64px;letter-spacing:.4em;text-indent:.4em;margin:0;font-weight:600;color:#e8e2d2;text-shadow:0 0 18px #4a6a9a55}
+#start .sub{margin:-6px 0 6px;color:#8fa0b8;letter-spacing:.3em}
+#start p{margin:0;color:#b8bfcc;font-size:15px;line-height:1.9}
+#start .note{font-size:13px;color:#8a92a0}
+#start .keys{font-size:13px;color:#9aa3b2;margin-top:6px}
+#start b,#paused b{display:inline-block;margin-top:10px;padding:12px 36px;border:1px solid #fff6;border-radius:6px;font-weight:400;cursor:pointer;font-size:17px}
+#start b:hover,#paused b:hover{background:#fff1}
+#hint2{color:#f3d36b!important;font-size:13px!important}
+#paused{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:#000a}
+body.paused #paused{display:flex}
+#paused p{margin:0;font-size:18px;letter-spacing:.2em;color:#ccd}

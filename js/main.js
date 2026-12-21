@@ -1,0 +1,138 @@
+// 廃校（試作）：起動、描画のループ、画面の表示。
+import * as THREE from '../vendor/three.module.js';
+import { buildLevel } from './level.js';
+import { createPlayer } from './player.js';
+import { createMinimap } from './minimap.js';
+import * as SND from './sound.js';
+
+const $ = (id) => document.getElementById(id);
+const MAP_URL = 'data/school-1f.json';   // マップを差し替えるときはここ（あとで階ごとに切り替える）
+
+async function boot(saved) {
+  $('go').textContent = '読み込み中…';
+  const map = await (await fetch(MAP_URL)).json();
+
+  const canvas = $('view');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+  const SCALE = 0.5;                          // 半分の解像度で描いて、ドットっぽく見せる
+  const resize = () => {
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * SCALE);
+    renderer.setSize(innerWidth, innerHeight, false);
+    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  };
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x000000);
+  scene.fog = new THREE.FogExp2(0x000000, 0.1);
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 60);
+  scene.add(camera);
+  resize(); addEventListener('resize', resize);
+
+  scene.add(new THREE.AmbientLight(0x6070a0, 0.11));   // ほとんど真っ暗
+
+  // 懐中電灯：カメラに付いていて、少し右下から前を照らす
+  const torch = new THREE.SpotLight(0xfff1d6, 14, 22, 0.42, 0.55, 1.4);
+  torch.position.set(0.18, -0.2, 0);
+  const torchTarget = new THREE.Object3D(); torchTarget.position.set(0.05, -0.1, -5);
+  camera.add(torch, torchTarget); torch.target = torchTarget;
+  const glow = new THREE.PointLight(0xffe0b0, 0.25, 2.5, 2);   // 手元のこぼれ光
+  camera.add(glow);
+  let torchOn = true, torchFlick = 0;
+
+  const level = buildLevel(scene, map);
+  const player = createPlayer(level, camera, canvas);
+  const mini = createMinimap(level, $('mini'));
+  const P = player.P;
+
+  // 前回の続き（ページが新しくなったとき用）
+  if (saved && saved.map === MAP_URL && typeof saved.x === 'number') {
+    Object.assign(P, { x: saved.x, z: saved.z, yaw: saved.yaw, pitch: saved.pitch });
+    (saved.doors || []).forEach((o, i) => { const d = level.doors[i]; if (d && !d.locked) d.open = d.target = o; });
+    (saved.seen || []).forEach(i => { mini.seen[i] = 1; });
+    torchOn = saved.torch !== false;
+  }
+  window.claude?.hot?.snapshot?.(() => ({
+    map: MAP_URL, x: P.x, z: P.z, yaw: P.yaw, pitch: P.pitch, torch: torchOn,
+    doors: level.doors.map(d => d.target), seen: [...mini.seen.keys()].filter(i => mini.seen[i]),
+  }));
+
+  // ---- 表示 ----
+  let playing = false, toastT = 0, lastRoom = null, distantT = 25;
+  const toast = (t, sec = 2.2) => { $('toast').textContent = t; $('toast').style.opacity = 1; toastT = sec; };
+  const begin = async () => {
+    SND.initSound();
+    document.body.classList.remove('title', 'paused');
+    playing = true;
+    try { await canvas.requestPointerLock(); } catch { /* 固定できなくてもドラッグで見回せる */ }
+  };
+  $('go').textContent = saved && saved.x ? 'つづける' : 'はじめる';
+  $('go').onclick = begin;
+  $('pause').onclick = begin;
+  document.addEventListener('pointerlockchange', () => {
+    if (document.pointerLockElement !== canvas && playing) { playing = false; document.body.classList.add('paused'); }
+  });
+  document.addEventListener('pointerlockerror', () => { $('hint2').textContent = 'マウスを固定できない画面なので、ドラッグで見回してね'; });
+
+  // 調べる（E か 左クリック）
+  let focus = null;
+  function interact() {
+    if (!focus) return;
+    const res = focus.act();
+    if (res === 'door-open' || res === 'door-close') SND.door(res === 'door-open');
+    else { SND.locked(); toast(res); }
+  }
+  addEventListener('keydown', (e) => {
+    if (!playing) return;
+    if (e.code === 'KeyE') interact();
+    if (e.code === 'KeyF') { torchOn = !torchOn; SND.click(); }
+    if (e.code === 'KeyM') $('hud').classList.toggle('hide');
+    if (e.code === 'KeyV') { const m = SND.toggleMute(); toast(m ? '音：OFF' : '音：ON', 1); }
+  });
+  canvas.addEventListener('click', () => { if (playing && document.pointerLockElement === canvas) interact(); });
+
+  function findFocus() {
+    const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+    let best = null, bestD = 9;
+    for (const it of level.interactables) {
+      const dx = it.x - P.x, dz = it.z - P.z, d = Math.hypot(dx, dz);
+      if (d > (it.r || 1.7)) continue;
+      if ((dx * fx + dz * fz) / (d || 1) < 0.45) continue;
+      if (d < bestD) { bestD = d; best = it; }
+    }
+    return best;
+  }
+
+  // ---- ループ ----
+  const timer = new THREE.Timer();
+  function frame() {
+    timer.update(); const dt = Math.min(timer.getDelta(), 0.05), t = timer.getElapsed();
+    const ev = player.update(dt, playing);
+    if (ev === 'step') SND.step(P.running);
+    level.update(dt, t, camera);
+
+    // 懐中電灯はときどき弱くなる
+    torchFlick -= dt;
+    let k = 1;
+    if (torchFlick < 0) torchFlick = 6 + Math.random() * 14;
+    else if (torchFlick < 0.35) k = Math.random() < 0.5 ? 0.15 : 0.7;
+    torch.intensity = torchOn ? 14 * k : 0;
+    glow.intensity = torchOn ? 0.25 * k : 0;
+
+    if (playing) {
+      focus = findFocus();
+      $('prompt').textContent = focus ? `E / クリック：${focus.label()}` : '';
+      const room = mini.draw(P);
+      const name = room ? room.name : '廊下';
+      if (name !== lastRoom) { lastRoom = name; $('where').textContent = name; if (room && room.type !== 'stairs') toast(name, 1.6); }
+      distantT -= dt;
+      if (distantT < 0) { SND.distant(); distantT = 20 + Math.random() * 40; }
+    }
+    if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  frame();
+  window.__game = { P, level, renderer, scene, camera, setPlaying: (v) => { playing = v; document.body.classList.toggle('title', !v); } };
+}
+
+const hot = window.claude?.hot;
+if (hot?.ready) hot.ready((d) => boot(d)); else boot(hot?.data ?? {});
