@@ -1,13 +1,17 @@
-// タイトル画面：ロゴ → ソロ／マルチ／スキン → ステージ選択。選んだら { mode, stage } を返す。
+// タイトル画面：ロゴ → ソロ／マルチ／スキン → （ソロ）ステージ選択 ／（マルチ）ロビー。
+// 選んだら { mode, stage, map, net, welcome } を返す。
 import { STAGES } from './stages.js';
 import * as SND from './sound.js';
-import { netAvailable, hostRoom, joinRoom, cleanCode } from './net.js';
+import { netAvailable, hostRoom, joinRoom, cleanCode, MAX_PLAYERS } from './net.js';
+import { PLAYER_COLORS } from './others.js';
 
 const $ = (id) => document.getElementById(id);
+const PAGES_URL = 'https://ryoryoryo928p-ui.github.io/my-new-game/';
 
 export function runTitle({ canContinue }) {
   const maps = {};   // 選ぶ前にマップを読み込んでおく（選んですぐ始められるように）
   STAGES.filter(s => s.ready).forEach(s => { maps[s.id] = fetch(s.map).then(r => r.json()); });
+  const mapOf = (s) => maps[s.id] || (maps[s.id] = fetch(s.map).then(r => r.json()));
 
   return new Promise((resolve) => {
     const show = (id) => {
@@ -16,10 +20,11 @@ export function runTitle({ canContinue }) {
     const soon = (el) => {
       el.classList.add('shake');
       const t = el.querySelector('small');
-      if (t) { t.textContent = '準備中'; }
+      if (t) t.textContent = '準備中';
       setTimeout(() => el.classList.remove('shake'), 400);
     };
-    const done = (v) => { SND.initSound(); resolve(v); };
+    let finished = false;
+    const done = (v) => { if (finished) return; finished = true; SND.initSound(); resolve(v); };
 
     // ロゴ：どこかを押すとメニューへ
     show('s-logo');
@@ -28,25 +33,106 @@ export function runTitle({ canContinue }) {
     // メニュー
     $('m-cont').style.display = canContinue ? '' : 'none';
     $('m-cont').onclick = () => done({ mode: 'continue' });
-    $('m-solo').onclick = () => { stageMode = 'solo'; $('st-msg').textContent = ''; show('s-stage'); };
+    $('m-solo').onclick = () => show('s-stage');
+    $('m-skin').onclick = (e) => soon(e.currentTarget);
     $('m-multi').classList.remove('dim');
     $('m-multi').onclick = () => {
-      $('mu-msg').innerHTML = netAvailable() ? '' : 'この画面では、マルチの通信が使えない。<br><a href="https://ryoryoryo928p-ui.github.io/my-new-game/" target="_blank" rel="noopener">GitHubのページ</a>で開いてな';
+      $('mu-msg').innerHTML = netAvailable() ? '' : `この画面では、マルチの通信が使えない。<br><a href="${PAGES_URL}" target="_blank" rel="noopener">GitHubのページ</a>で開いてな`;
       show('s-multi');
     };
-    let stageMode = 'solo';
-    $('mu-host').onclick = () => { if (!netAvailable()) return soon($('mu-host')); stageMode = 'host'; $('st-msg').textContent = ''; show('s-stage'); };
+
+    // ソロのステージ選択
+    const cards = (box, onPick, isOn) => {
+      box.innerHTML = '';
+      STAGES.forEach((s) => {
+        const b = document.createElement('button');
+        b.className = 'stage' + (s.ready ? '' : ' locked') + (isOn && isOn(s) ? ' sel' : '');
+        b.innerHTML = `<span>${s.name}</span><small>${s.sub}</small>`;
+        b.onclick = () => { if (!s.ready) { soon(b); return; } onPick(s, b); };
+        box.appendChild(b);
+      });
+    };
+    cards($('stagelist'), (s) => done({ mode: 'solo', stage: s, map: mapOf(s) }));
+
+    // ---- マルチのロビー ----
+    let net = null, lobbyStage = STAGES.find(s => s.ready), players = [], myId = null, busy = false;
+    const leave = (msg) => {
+      if (net) { try { if (net.role === 'host') net.broadcast({ t: 'bye' }); else net.send({ t: 'bye' }); } catch { /* もう切れている */ } setTimeout(() => net && net.close(), 100); }
+      setTimeout(() => { net = null; }, 120);
+      $('mu-msg').textContent = msg || '';
+      show('s-multi');
+    };
+    function drawLobby() {
+      const host = net?.role === 'host';
+      $('lb-code').textContent = net?.code || '----';
+      const slots = [];
+      for (let i = 0; i < MAX_PLAYERS; i++) {
+        const id = players[i];
+        if (!id) { slots.push('<li class="empty"><i></i><span>あき</span></li>'); continue; }
+        const label = (id === 'h' ? '部屋を作った人' : 'なかま' + id.slice(1)) + (id === myId ? '（あなた）' : '');
+        slots.push(`<li><i style="background:${PLAYER_COLORS[id] || '#888'}"></i><span>${label}</span></li>`);
+      }
+      $('lb-players').innerHTML = slots.join('');
+      $('lb-count').textContent = `${players.length} / ${MAX_PLAYERS}人`;
+      document.getElementById('s-lobby').classList.toggle('host', host);
+      if (host) cards($('lb-stages'), (s) => { lobbyStage = s; drawLobby(); sendLobby(); }, (s) => s === lobbyStage);
+      $('lb-stage').textContent = lobbyStage ? lobbyStage.name : '';
+    }
+    const lobbyMsg = () => ({ t: 'lobby', players, stage: lobbyStage?.id });
+    const sendLobby = () => { if (net?.role === 'host') for (const id of net.conns.keys()) net.send(id, { ...lobbyMsg(), id }); };
+
+    $('mu-host').onclick = async () => {
+      if (!netAvailable()) return soon($('mu-host'));
+      if (busy) return;
+      busy = true; $('mu-msg').textContent = '部屋を作っている……';
+      try {
+        net = await hostRoom();
+        myId = 'h'; players = ['h'];
+        net.on('join', () => { players = ['h', ...net.conns.keys()]; drawLobby(); sendLobby(); SND.click(); });
+        net.on('leave', () => { players = ['h', ...net.conns.keys()]; drawLobby(); sendLobby(); });
+        net.on('msg', (id, m) => { if (m.t === 'bye') { net.conns.get(id)?.close(); if (net.conns.delete(id)) net.emit('leave', id); } });
+        $('mu-msg').textContent = ''; $('lb-msg').textContent = '';
+        drawLobby(); show('s-lobby');
+      } catch (e) { $('mu-msg').textContent = '部屋を作れなかった（' + (e.type || e.message) + '）'; }
+      busy = false;
+    };
+    $('lb-start').onclick = () => {
+      if (net?.role !== 'host' || !lobbyStage) return;
+      done({ mode: 'host', stage: lobbyStage, map: mapOf(lobbyStage), net });
+    };
+    $('lb-leave').onclick = () => leave('');
+    $('lb-copy').onclick = async () => {
+      const code = net?.code; if (!code) return;
+      try { await navigator.clipboard.writeText(code); $('lb-copy').textContent = 'コピーした'; }
+      catch { const r = document.createRange(); r.selectNodeContents($('lb-code')); getSelection().removeAllRanges(); getSelection().addRange(r); $('lb-copy').textContent = '選んだ'; }
+      setTimeout(() => { $('lb-copy').textContent = 'コピー'; }, 1500);
+    };
+
     $('mu-join').onclick = () => { if (!netAvailable()) return soon($('mu-join')); $('j-msg').textContent = ''; show('s-join'); setTimeout(() => $('code').focus(), 50); };
-    let busy = false;
+    const startGuest = (m) => {
+      const st = STAGES.find(s => s.id === m.stage);
+      if (!st) { leave('このステージはまだ遊べない'); return; }
+      done({ mode: 'guest', stage: st, map: mapOf(st), net, welcome: m });
+    };
     const join = async () => {
       const code = cleanCode($('code').value);
       if (code.length !== 4 || busy) { soon($('j-go')); return; }
       busy = true; $('j-msg').textContent = 'つないでいる……';
       try {
-        const { net, welcome } = await joinRoom(code);
-        const st = STAGES.find(s => s.id === welcome.stage);
-        if (!st) { net.close(); throw new Error('stage'); }
-        done({ mode: 'guest', stage: st, map: maps[st.id] || fetch(st.map).then(r => r.json()), net, welcome });
+        const r = await joinRoom(code);
+        net = r.net; myId = r.first.id; net.id = myId;
+        $('j-msg').textContent = '';
+        if (r.first.t === 'welcome') { startGuest(r.first); return; }   // もう始まっている部屋：そのまま入る
+        const onLobby = (m) => { players = m.players || []; lobbyStage = STAGES.find(s => s.id === m.stage) || lobbyStage; drawLobby(); };
+        onLobby(r.first);
+        net.on('msg', (m) => {
+          if (m.t === 'lobby') onLobby(m);
+          else if (m.t === 'welcome') startGuest(m);
+          else if (m.t === 'bye') leave('部屋がなくなった');
+        });
+        net.on('lost', () => { if (!finished) leave('部屋とのつながりが切れた'); });
+        $('lb-msg').textContent = '';
+        show('s-lobby');
       } catch (e) {
         const why = e.message;
         $('j-msg').textContent = why === 'notfound' ? 'その部屋が見つからない' : why === 'full' ? '部屋がいっぱい（4人まで）' : why === 'timeout' ? 'つながらなかった。もう一回ためしてな' : 'つながらなかった（' + why + '）';
@@ -56,35 +142,13 @@ export function runTitle({ canContinue }) {
     $('j-go').onclick = join;
     $('code').addEventListener('input', () => { $('code').value = cleanCode($('code').value); });
     $('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); e.stopPropagation(); });
-    $('m-skin').onclick = (e) => soon(e.currentTarget);
 
-    // ステージ選択
-    const list = $('stagelist');
-    list.innerHTML = '';
-    STAGES.forEach((s) => {
-      const b = document.createElement('button');
-      b.className = 'stage' + (s.ready ? '' : ' locked');
-      b.innerHTML = `<span>${s.name}</span><small>${s.sub}</small>`;
-      b.onclick = () => {
-        if (!s.ready) { soon(b); return; }
-        if (stageMode === 'solo') { done({ mode: 'solo', stage: s, map: maps[s.id] }); return; }
-        if (busy) return;
-        busy = true; $('st-msg').textContent = '部屋を作っている……';
-        hostRoom().then((net) => done({ mode: 'host', stage: s, map: maps[s.id], net }))
-          .catch((e) => { busy = false; $('st-msg').textContent = '部屋を作れなかった（' + (e.type || e.message) + '）'; });
-      };
-      list.appendChild(b);
-    });
-    $('st-back').onclick = () => show(stageMode === 'host' ? 's-multi' : 's-menu');
     document.querySelectorAll('#start .back[data-to]').forEach(el => { el.onclick = () => show(el.dataset.to); });
-
-    // Esc で一つ戻る
-    const onKey = (e) => {
-      if (!document.body.classList.contains('title')) return;
-      if (e.code !== 'Escape') return;
-      const on = document.querySelector('#start .scr.on .back');
+    // Esc で一つ戻る（ロビーでは戻らない：抜けるボタンで）
+    addEventListener('keydown', (e) => {
+      if (!document.body.classList.contains('title') || e.code !== 'Escape') return;
+      const on = document.querySelector('#start .scr.on .back[data-to]');
       if (on) on.click();
-    };
-    addEventListener('keydown', onKey);
+    });
   });
 }
