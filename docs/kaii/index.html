@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>怪異の見た目（案）</title>
-<meta name="claude:search" content="ホラーゲーム「廃校」に出す怪異のドット絵の見本帳。影法師の3案、どのステージにも出る雑魚、学校の七不思議を、暗い廊下に置いた見え方と懐中電灯で照らした見え方で見比べられる。">
+<meta name="claude:search" content="ホラーゲーム「廃校」に出す怪異のドット絵の見本帳。影法師の3種（出るたびにランダム）、どのステージにも出る雑魚、学校の七不思議を、暗い廊下に置いた見え方と懐中電灯で照らした見え方で見比べられる。">
 <style>
 :root{color-scheme:dark;--bg:#07080b;--ink:#e6e3da;--sub:#8f97a6;--line:#1d212a;--acc:#ffd76a}
 *{box-sizing:border-box;min-width:0}
@@ -31,10 +31,10 @@ footer{max-width:1240px;margin:0 auto;padding:20px;color:var(--sub);font-size:13
 <body>
 <header>
 <h1>怪異の見た目（案）</h1>
-<p>廃校の暗い廊下に置いたときの見え方です。上のボタンで、懐中電灯を当てたときの見え方に切りかえられます。気に入った絵の記号（A、B、Cなど）を教えてください。</p>
+<p>廃校の暗い廊下に置いたときの見え方です。上のボタンで、懐中電灯を当てたときの見え方に切りかえられます。気になる絵は記号（A、B、Cなど）で教えてください。</p>
 <div class="bar"><button id="dark" class="on">暗い廊下で見る</button><button id="lit">懐中電灯を当てる</button><button id="near">近くで見る</button></div>
 </header>
-<section><h2>影法師（どこにでも出る雑魚。光を当てると消える）</h2><p>最初に作る怪異。3つの案から選んでください。</p><div class="grid" id="g1"></div></section>
+<section><h2>影法師（どこにでも出る雑魚。光を当てると消える）</h2><p>最初に作る怪異。A・B・Cの3種とも使い、出るたびにランダムで選ぶ。</p><div class="grid" id="g1"></div></section>
 <section><h2>ほかの雑魚の案</h2><p>どのステージにも出る。</p><div class="grid" id="g2"></div></section>
 <section><h2>学校の七不思議の案</h2><p>廃校だけに出る。まだ作らない、見た目の方向性の確認用。</p><div class="grid" id="g3"></div></section>
 <footer>すべて試作の絵です。色や形はあとで変えられます。</footer>
@@ -42,30 +42,30 @@ footer{max-width:1240px;margin:0 auto;padding:20px;color:var(--sub);font-size:13
 {
 // 1文字=1ドット、'.'は透明。e は暗い中でも光る色（目など）
 const K = [
- {g:'g1', id:'A', name:'影法師 A', tag:'人の形', note:'背の高い、のっぺりした人の影。白い目だけが光る。', glow:'#f4f4e8',
-  pal:{k:'#050507',d:'#0e0e14',e:'#f4f4e8'},
-  art:['....kkkk....','...kkkkkk...','..kkkkkkkk..','..kkekkekk..','..kkkkkkkk..','...kkkkkk...','....kkkk....','..kkkkkkkk..','.kkkkkkkkkk.','kkkkkkkkkkkk','kkkkkkkkkkkk','kkdkkkkkkdkk','kk.kkkkkk.kk','kk.kkkkkk.kk','kk.kkkkkk.kk','kd.kkkkkk.dk','k..kkkkkk..k','k..kkkkkk..k','...kkkkkk...','...kkkkkk...','...kkk.kkk..','...kkk.kkk..','...kkk.kkk..','...kkk.kkk..','...kkk.kkk..','..dkkk.kkkd.','..kkkk.kkkk.']},
- {g:'g1', id:'B', name:'影法師 B', tag:'ゆらめく', note:'輪郭がにじんで、ゆらゆら揺れる細長い影。目はない。', wobble:true,
-  pal:{k:'#040406',d:'#101018',m:'#1c1c26'},
-  art:['.....mdm.....','....dkkkd....','...dkkkkkd...','...kkkkkkk...','...kkkkkkk...','...dkkkkkd...','....mkkkm....','...dkkkkkd...','..dkkkkkkkd..','.mkkkkkkkkkm.','.dkkkkkkkkkd.','mkkkkkkkkkkkm','dkkdkkkkkdkkd','kkm.kkkkk.mkk','kd..kkkkk..dk','km..kkkkk..mk','k...dkkkd...k','m...kkkkk...m','....kkkkk....','....dkkkd....','....kkkkk....','...mkkkkkm...','...dkkkkkd...','...kkkkkkk...','..mkkkkkkkm..','..dkdkkkdkd..','.m.m.mkm.m.m.']},
- {g:'g1', id:'C', name:'影法師 C', tag:'子どもの影', note:'帽子をかぶった小さな影。赤い目。背が低く、机の陰にまぎれる。', glow:'#ff3b3b',
-  pal:{k:'#050507',d:'#0e0e14',e:'#ff3b3b'},
-  art:['...kkkkkk...','..kkkkkkkk..','kkkkkkkkkkkk','..kkkkkkkk..','..kekkkkek..','..kkkkkkkk..','...kkkkkk...','....kkkk....','..kkkkkkkk..','.kkkkkkkkkk.','.kkkkkkkkkk.','.k.kkkkkk.k.','.k.kkkkkk.k.','.d.kkkkkk.d.','...kkkkkk...','...kkkkkk...','...kk..kk...','...kk..kk...','...kk..kk...','..kkk..kkk..']},
- {g:'g2', id:'D', name:'這い寄る手', tag:'塩で追い払う', note:'床や壁の隙間から伸びてくる、白っぽい手。',
-  pal:{w:'#d8d2c4',s:'#a39c8c',k:'#2a2622',n:'#6a4a4a'},
-  art:['..w..w..w...','..w..w..w.w.','..w..w..w.w.','.ww.ww.ww.w.','.wwwwwwwwww.','.wwwwwwwwwws','.swwwwwwwws.','..swwwwwws..','...wwwwwws..','...wwwwws...','...swwwws...','....wwws....','....wwws....','....swws....','.....ws.....','kkkkwwskkkkk','kkkkkkkkkkkk']},
- {g:'g2', id:'E', name:'さまよう人影', tag:'音に反応', note:'うつむいて歩き回る人。顔は見えない。しゃがんでやり過ごす。',
-  pal:{k:'#16161c',g:'#2c2c36',h:'#0a0a0c',s:'#4a4a56'},
-  art:['....hhhh....','...hhhhhh...','...hhhhhh...','..hhhhhhhh..','..hhghhhhh..','...hgggh....','....ggg.....','..gggggggg..','.gggggggggg.','.gg.gggg.gg.','.gg.gggg.gg.','.gs.gggg.sg.','.g..gggg..g.','.s..gggg..s.','....kkkk....','....kkkk....','....kk.kk...','....kk.kk...','....kk.kk...','...kkk.kkk..']},
+ {g:'g1', id:'A', name:'影法師 A', tag:'人の形', note:'天井に届きそうなほど背が高い影。腕が膝より長い。白い目と、裂けたような赤い口。', glow:'#f4f4e8',
+  pal:{k:'#030304',d:'#0c0c12',e:'#f4f4e8',r:'#b0141c',x:'#ff2a2a'},
+  art:['.....kkkk.....','....kkkkkk....','...kkkkkkkk...','...kkekkkekk..','...kkekkkekk..','...kkkkkkkkk..','...kkrxxxrkk..','...kkkrrrkkk..','....kkkkkkk...','.....kkkkk....','...kkkkkkkkk..','..kkkkkkkkkkk.','.kkkkkkkkkkkkk','.kk.kkkkkkk.kk','.kk.kkkkkkk.kk','.kk.kkkkkkk.kk','.kk.kkkkkkk.kk','.kk.kkkkkkk.kk','.kk..kkkkk..kk','.kk..kkkkk..kk','.kk..kkkkk..kk','.kk..kkkkk..kk','.kk..kk.kk..kk','.kd..kk.kk..dk','kkkk.kk.kk.kkkk','k.k..kk.kk..k.k','k.k..kk.kk..k.k','.....kk.kk.....','.....kk.kk.....','.....kk.kk.....','....kkk.kkk....']},
+ {g:'g1', id:'B', name:'影法師 B', tag:'ゆらめく', note:'輪郭がにじんで揺れる影。顔のあたりに、ぽっかり穴が開いている。', wobble:true, glow:'#d8d8cc',
+  pal:{k:'#040406',d:'#101018',m:'#1c1c26',h:'#000000',r:'#2a2a36',e:'#d8d8cc'},
+  art:['......mdm......','.....dkkkd.....','....dkkkkkd....','...mkkkkkkkm...','...dkrrrrrkd...','...krhhhhhrk...','...krhehehrk...','...krhhhhhrk...','...dkrrrrrkd...','....mkkkkkm....','...dkkkkkkkd...','..dkkkkkkkkkd..','.mkkkkkkkkkkkm.','.dkkkkkkkkkkkd.','mkkkdkkkkkdkkkm','dkkm.kkkkk.mkkd','kkd..kkkkk..dkk','km...kkkkk...mk','k....dkkkd....k','m....kkkkk....m','.....kkkkk.....','.....dkkkd.....','....mkkkkkm....','....dkkkkkd....','...mkkkkkkkm...','...dkkkkkkkd...','..mkkkkkkkkkm..','..dkdkkkkkdkd..','.m.m.mkkkm.m.m.','m...m..m..m...m']},
+ {g:'g1', id:'C', name:'影法師 C', tag:'子どもの影', note:'帽子をかぶった小さな影。赤い目と、耳まで裂けた白い歯の笑い。机の陰から覗く。', glow:'#ff3b3b',
+  pal:{k:'#030304',d:'#0e0e14',e:'#ff3b3b',w:'#ece6d6'},
+  art:['....kkkkkk....','...kkkkkkkk...','kkkkkkkkkkkkkk','...kkkkkkkk...','...keekkeek...','...keekkeek...','...kkkkkkkk...','..wkwkwkwkwk..','...wkwkwkwk...','....kkkkkk....','.....kkkk.....','...kkkkkkkk...','..kkkkkkkkkk..','..kkkkkkkkkk..','.kk.kkkkkk.kk.','.kk.kkkkkk.kk.','.kd.kkkkkk.dk.','.k..kkkkkk..k.','....kkkkkk....','....kk..kk....','....kk..kk....','....kk..kk....','...kkk..kkk...']},
+ {g:'g2', id:'D', name:'這い寄る手', tag:'塩で追い払う', note:'床の割れ目から、青白い腕が何本も這い出してくる。爪が黒く、指が長い。', glow:'#000000',
+  pal:{w:'#d6d8d0',s:'#9a9e98',o:'#3a3c3a',k:'#000000',n:'#2a0a0a',c:'#16120e',r:'#6a1010'},
+  art:['....n.n.n.............n.n.n.....','....w.w.w..n..........w.w.w..n..','....w.w.w..w..........w.w.w..w..','....w.w.w..w..........w.w.w..w..','...ow.w.w..w.........ow.w.w..w..','...owswswswso........owswswswso..','..n.owwwwwwwo......n.owwwwwwwo..','..w.owwwwwwwo......w.owwwwwwwo..','..wwowwwwwwso......wwowwwwwwso..','...owwwwwwwso.......owwwwwwwso..','....owwwwwso.........owwwwwso...','.....owwwwso..........owwwwso...','.....owwwwso...........owwwso...','......owwwso...........owwwso...','......owwwso...........owwso....','.......owwso...........owwso....','.......owwso...........owwso....','.......owwso...........owwso....','.......owwso...........owwso....','.......owwsr...........owwsr....','cccccccrkkkrccccccccccrkkkrccccc','ccckkkkkkkkkkkkkkkkkkkkkkkkkkccc','cccccckkkkkkkkkkkkkkkkkkkkcccccc']},
+ {g:'g2', id:'E', name:'さまよう人影', tag:'音に反応', note:'うつむいて歩き回る人。長い髪の隙間から、口元だけが見える。しゃがんでやり過ごす。',
+  pal:{k:'#16161c',g:'#2c2c36',h:'#050507',s:'#4a4a56',f:'#b8b0a0',r:'#7a1010'},
+  art:['....hhhh....','...hhhhhh...','..hhhhhhhh..','..hhhhhhhh..','..hhhfhhhh..','..hhffrfhh..','..hh.ffh.h..','..h..gg..h..','....ggg.....','..gggggggg..','.gggggggggg.','.gg.gggg.gg.','.gg.gggg.gg.','.gs.gggg.sg.','.g..gggg..g.','.s..gggg..s.','....kkkk....','....kkkk....','....kk.kk...','....kk.kk...','....kk.kk...','...kkk.kkk..']},
  {g:'g2', id:'F', name:'囁き声', tag:'画面が乱れる', note:'暗がりに口だけが浮かぶ。近づくと画面にノイズが走る。', glow:'#c43050',
   pal:{r:'#c43050',w:'#e8e0d0',k:'#1a0508',d:'#5a1020'},
   art:['............','............','............','............','..dddddddd..','.drrrrrrrrd.','drwwwwwwwwrd','drkwkwkwkkrd','drkkkkkkkkrd','drkwkwkwkwrd','.drwwwwwwrd.','..dddddddd..','............','............']},
  {g:'g3', id:'G', name:'人体模型', tag:'七不思議', note:'理科室から歩いてくる。半分だけ中身が見えている。',
   pal:{f:'#d9b896',r:'#a8323a',p:'#d86a7a',b:'#5a7ab0',k:'#1a1a1a',w:'#e8e4d8'},
   art:['....fffr....','...ffffrr...','...fkfrkr...','...ffffrr...','....ffrr....','.....fr.....','..fffffrrr..','.ffffffprrr.','.fffffbprrr.','.ff.ffprr.rr','.ff.ffbpr.rr','.ff.fffrr.rr','.f..ffprr..r','.f..ffffr..r','....ffffrr..','....ff.rr...','....ff.rr...','....ff.rr...','....ff.rr...','...fff.rrr..']},
- {g:'g3', id:'H', name:'トイレの花子さん', tag:'七不思議', note:'おかっぱに赤いスカート。個室の扉の向こうにいる。',
+ {g:'g3', id:'H', name:'トイレの花子さん', tag:'七不思議', note:'おかっぱに赤いスカート。目から赤い筋。個室の扉の向こうにいる。',
   pal:{k:'#0c0c0c',f:'#efe6da',w:'#f0f0f0',r:'#b01c28',d:'#6a0e16',s:'#d8d0c0'},
-  art:['...kkkkkk...','..kkkkkkkk..','.kkkkkkkkkk.','.kkffffffkk.','.kkfkffkfkk.','.kkffffffkk.','.kkkffffkkk.','.kk..ff..kk.','...wwwwww...','..wwwwwwww..','..fwwwwwwf..','..fwwwwwwf..','...rrrrrr...','..rrrrrrrr..','.rrrrrrrrrr.','.ddrrrrrrdd.','....ff.ff...','....ff.ff...','....ss.ss...']},
+  art:['...kkkkkk...','..kkkkkkkk..','.kkkkkkkkkk.','.kkffffffkk.','.kkfkffkfkk.','.kkfrffrfkk.','.kkkfrrfkkk.','.kk..ff..kk.','...wwwwww...','..wwwwwwww..','..fwwwwwwf..','..fwwwwwwf..','...rrrrrr...','..rrrrrrrr..','.rrrrrrrrrr.','.ddrrrrrrdd.','....ff.ff...','....ff.ff...','....ss.ss...']},
  {g:'g3', id:'I', name:'笑う肖像画', tag:'七不思議', note:'廊下の額縁。目が合うと口が開いて笑う。',
   pal:{g:'#b08a3a',d:'#6a5020',b:'#2a2418',f:'#c8b090',k:'#111',r:'#8a1a1a',w:'#e8e0d0'},
   art:['gggggggggggggg','gdddddddddddddg','gdbbbbbbbbbbdg','gdbbbkkkkbbbdg','gdbbkkkkkkbbdg','gdbbkffffkbbdg','gdbbfkffkfbbdg','gdbbffffffbbdg','gdbbfrwwrfbbdg','gdbbfrrrrfbbdg','gdbbbffffbbbdg','gdbbkkkkkkbbdg','gdbkkkkkkkkbdg','gdddddddddddddg','gggggggggggggg']},
@@ -93,15 +93,20 @@ function corridor(g, lit) {
   g.beginPath(); g.moveTo(W, 0); g.lineTo(72, 30); g.lineTo(72, 50); g.lineTo(W, H); g.fill();
   g.fillStyle = low; g.beginPath(); g.moveTo(0, 56); g.lineTo(48, 44); g.lineTo(48, 50); g.lineTo(0, H); g.fill();
   g.beginPath(); g.moveTo(W, 56); g.lineTo(72, 44); g.lineTo(72, 50); g.lineTo(W, H); g.fill();
-  g.fillStyle = '#000'; g.fillRect(48, 30, 24, 20);
+  g.fillStyle = lit ? '#1c1b18' : '#0a0b0d'; g.fillRect(48, 30, 24, 20);
   g.fillStyle = lit ? '#6a4a2a' : '#140e08'; g.fillRect(10, 22, 8, 40); g.fillRect(102, 22, 8, 40);   // 扉
   g.fillStyle = '#1fa65a'; g.fillRect(56, 26, 8, 3);   // 非常口
+}
+function grain(g, amt) {   // ざらつきと四すみの暗さ
+  for (let i = 0; i < 160; i++) { g.fillStyle = Math.random() < .5 ? `rgba(255,255,255,${amt})` : `rgba(0,0,0,${amt * 2})`; g.fillRect(Math.random() * 120 | 0, Math.random() * 80 | 0, 1, 1); }
+  const v = g.createRadialGradient(60, 40, 20, 60, 40, 75); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.75)');
+  g.fillStyle = v; g.fillRect(0, 0, 120, 80);
 }
 function draw(k, cv) {
   const near = mode === 'near', lit = mode === 'lit' || near;
   const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
   corridor(g, lit);
-  const s = sprite(k), sc = near ? Math.min(2.6, 70 / s.height) : 1.15;
+  const s = sprite(k), sc = near ? Math.min(2.6, 72 / s.height, 112 / s.width) : Math.min(1.15, 60 / s.width);
   const w = Math.round(s.width * sc), h = Math.round(s.height * sc), x = 60 - w / 2, y = (near ? 76 : 56) - h;
   if (lit) {
     // 懐中電灯の円
@@ -119,6 +124,7 @@ function draw(k, cv) {
     g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 0, 120, 80);
     g.drawImage(glowOnly(k), x, y, w, h);
   }
+  grain(g, lit ? .05 : .04);
 }
 const cards = [];
 for (const k of K) {
@@ -136,6 +142,11 @@ for (const id of ['dark', 'lit', 'near']) document.getElementById(id).addEventLi
 });
 all();
 // ゆらめく影（B）は少し動かす
+setInterval(() => {   // ときどき、ぴくっと動く・明かりがまたたく
+  const [k, c] = cards[Math.random() * cards.length | 0];
+  c.style.transform = `translate(${(Math.random() - .5) * 3}px,${(Math.random() - .5) * 2}px)`; c.style.filter = 'brightness(.4)';
+  setTimeout(() => { c.style.transform = ''; c.style.filter = ''; }, 90 + Math.random() * 120);
+}, 700);
 setInterval(() => { if (mode !== 'dark') return; cards.forEach(([k, c]) => { if (k.wobble) { const g = c.getContext('2d'); draw(k, c); g.drawImage(c, 0, 0); c.style.transform = `translateX(${(Math.random() - 0.5) * 1.5}px)`; } }); }, 180);
 }
 </script>
