@@ -70,3 +70,10 @@ export function sting() {
 export function heart(v) { burst({ dur: 0.12, freq: 60, vol: 0.35 * v, type: 'lowpass' }); burst({ dur: 0.12, freq: 55, vol: 0.25 * v, type: 'lowpass', delay: 0.18 }); }
 // 囁き（近づいてくるとき）
 export function whisper(pan) { burst({ dur: 0.7, freq: 2400 + Math.random() * 800, slide: -600, q: 4, vol: 0.03, pan }); }
+
+export function unlock() { burst({ dur: 0.06, freq: 1600, q: 5, vol: 0.15 }); burst({ dur: 0.12, freq: 700, q: 3, vol: 0.18, delay: 0.12 }); }
+export function pickup() {
+  if (!ac) return;
+  const t = ac.currentTime;
+  [880, 1320].forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t + i * 0.08); g.gain.exponentialRampToValueAtTime(0.08, t + i * 0.08 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.08 + 0.25); o.connect(g); g.connect(master); o.start(t + i * 0.08); o.stop(t + i * 0.08 + 0.3); });
+}

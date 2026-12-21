@@ -65,3 +65,19 @@ body.touch.flying .fb{display:flex}
 #devinfo{position:fixed;left:10px;bottom:8px;font:12px ui-monospace,monospace;color:#9fe;text-shadow:0 1px 2px #000;display:none;pointer-events:none}
 body.devopen #prompt,body.devopen #cross{display:none}
 #hurt{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,#0000 30%,#a00c 100%);z-index:4}
+/* 持ち物と電池 */
+#bat{width:120px;height:7px;margin-top:6px;border:1px solid #fff6;border-radius:3px;background:#0009;overflow:hidden}
+#bat i{display:block;height:100%;width:100%;background:#f3d36b}
+#bat.low i{background:#e0533f}
+#inv{display:flex;flex-direction:column;gap:3px;margin-top:6px;font-size:13px}
+#inv span{background:#000a;border:1px solid #fff3;border-radius:4px;padding:2px 8px;width:max-content}
+#inv .key{border-color:#e8c05088;color:#f3e0a0}
+#inv .none{color:#8a92a0;border:none;background:none;padding:0}
+#start b.goal{display:inline;margin:0;padding:0;border:0;color:#f3d36b;font-weight:600;cursor:auto}
+#start b.goal:hover{background:none}
+#win{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(ellipse at 50% 40%,#1a2436 0%,#000 75%);z-index:30;text-align:center}
+body.won #win{display:flex}
+#win h2{font-size:48px;letter-spacing:.3em;text-indent:.3em;margin:0;color:#e8e2d2}
+#win p{margin:0;color:#b8bfcc}
+#win b{margin-top:14px;padding:12px 36px;border:1px solid #fff6;border-radius:6px;font-weight:400;cursor:pointer}
+body.won #hud,body.won #prompt,body.won #cross,body.won .tb,body.won #act,body.won .zone,body.won #dv{display:none!important}

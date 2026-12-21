@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>廃校（試作）</title>
-<meta name="claude:search" content="夜の廃校の1階を一人称で歩き回るローポリ3Dホラーの試作。暗がりから近づく影法師に懐中電灯を当てて消す。PCはキーボードとマウス、スマホは指で操作する。懐中電灯で暗い教室や廊下、保健室や理科室を照らし、引き戸を開けて探索する。ドット絵の小物と、歩いた所だけ描かれる地図つき。">
+<meta name="claude:search" content="夜の廃校の1階を一人称で歩き回るローポリ3Dホラーの試作。暗がりから近づく影法師に懐中電灯を当てて消し、鍵と電池を拾って玄関から脱出する。PCはキーボードとマウス、スマホは指で操作する。懐中電灯で暗い教室や廊下、保健室や理科室を照らし、引き戸を開けて探索する。ドット絵の小物と、歩いた所だけ描かれる地図つき。">
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="title">
 <canvas id="view"></canvas>
-<div id="hud"><canvas id="mini"></canvas><div id="where"></div></div>
+<div id="hud"><canvas id="mini"></canvas><div id="where"></div><div id="bat"><i id="batbar"></i></div><div id="inv"></div></div>
 <div id="cross"></div><div id="hurt"></div>
 <div id="prompt"></div>
 <div id="toast"></div>
@@ -18,8 +18,8 @@
   <h1>廃校</h1>
   <p class="sub">1階（試作）</p>
   <p>夜の学校に、迷い込んだ。<br>懐中電灯だけを頼りに、1階を歩いてみよう。<br>教室、職員室、保健室、理科室……扉は引き戸。開かない部屋もある。</p>
-  <p>暗がりに、影法師がいる。懐中電灯の光を当て続けると、くずれて消える。</p>
-  <p class="note">※出口やアイテムはまだない試作版です。2階・3階はこれから。</p>
+  <p>暗がりに、影法師がいる。懐中電灯の光を当て続けると、くずれて消える。<br><b class="goal">玄関の鍵</b>を見つけて、昇降口から外へ出よう。鍵のかかった部屋には、怪異は入ってこない。<br>懐中電灯の電池は減っていく。電池は、あちこちに落ちている。</p>
+  <p class="note">※試作版です。鍵や電池の場所は毎回ちがいます。2階・3階はこれから。</p>
   <b id="go">読み込み中…</b>
   <p class="keys pc">WASD 移動　マウス 見回し　Shift 走る<br>E・クリック 調べる／開ける　F 懐中電灯　M 地図　V 音　P 開発者モード</p>
   <p class="keys sp">左をなぞって移動（端まで倒すと走る）　右をなぞって見回し<br>「調べる」で扉を開ける　🔦 懐中電灯　「地図」で地図　🛠 開発者モード</p>
@@ -29,6 +29,7 @@
 <div id="stick"><div id="knob"></div></div>
 <div id="fl" class="tb">🔦</div><div id="mp" class="tb">地図</div><div id="dv" title="開発者モード（P）">🛠</div>
 <div id="dUp" class="fb">↑</div><div id="dDn" class="fb">↓</div><div id="devinfo"></div><div id="act">調べる</div>
+<div id="win"><h2>脱出した</h2><p>外の空気が、つめたい。</p><p id="wintime"></p><b id="again">もう一度</b></div>
 <div id="paused"><p>止めています</p><b id="pause">クリックで再開</b></div>
 <script type="module" src="js/main.js"></script>
 </body>

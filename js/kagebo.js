@@ -40,10 +40,13 @@ export function createKagebo(scene, level, world, hooks) {
     }
     return false;
   }
-  function blockedAt(x, z, r = 0.28) {
+  // 怪異の通れないところ（鍵の部屋は安全地帯。閉じた扉は、開けられる怪異なら開けて通る）
+  function blockedAt(x, z, r = 0.28, e = null) {
     for (let cy = Math.floor(z - r); cy <= Math.floor(z + r); cy++)
       for (let cx = Math.floor(x - r); cx <= Math.floor(x + r); cx++)
-        if (level.blocked(cx, cy)) {
+        if (level.enemyBlocked(cx, cy)) {
+          const door = level.doorAtCell(cx, cy);
+          if (e && door && !door.key && defOf(e).opensDoors) { if (!door.target) { door.target = 1; e.openedDoor = door.id; } continue; }
           const nx = Math.max(cx, Math.min(x, cx + 1)), nz = Math.max(cy, Math.min(z, cy + 1));
           if ((x - nx) ** 2 + (z - nz) ** 2 < r * r) return true;
         }
@@ -64,6 +67,7 @@ export function createKagebo(scene, level, world, hooks) {
       if (level.at(x, y) !== '.' && level.at(x, y) !== 'P') continue;
       const r = level.roomAt(x + 0.5, y + 0.5);
       if (r && r.type === 'stairs') continue;
+      if (level.enemyBlocked(x, y)) continue;
       const wx = x + 0.5, wz = y + 0.5;
       if (players.some((p) => Math.hypot(wx - p.x, wz - p.z) < minDist)) continue;
       if (hitsFurniture(wx, wz, 0.35)) continue;
@@ -140,8 +144,9 @@ export function createKagebo(scene, level, world, hooks) {
       }
       if (sp) {
         const nx = e.x + mx * sp * dt, nz = e.z + mz * sp * dt;
-        if (!blockedAt(nx, e.z)) e.x = nx; else e.wt = 0;
-        if (!blockedAt(e.x, nz)) e.z = nz; else e.wt = 0;
+        if (!blockedAt(nx, e.z, 0.28, e)) e.x = nx; else e.wt = 0;
+        if (!blockedAt(e.x, nz, 0.28, e)) e.z = nz; else e.wt = 0;
+        if (e.openedDoor) { events.push({ type: 'door', id: e.openedDoor }); e.openedDoor = null; }
       }
       if (dist < 0.6) { e.dying = 0.2; e.touched = true; events.push({ type: 'touch', id: e.id, player: tgt.id }); }
     }

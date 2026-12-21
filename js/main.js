@@ -6,6 +6,7 @@ import { createMinimap } from './minimap.js';
 import * as SND from './sound.js';
 import { createDev } from './dev.js';
 import { createKagebo } from './kagebo.js';
+import { createItems } from './items.js';
 import { createWorld, snapshotWorld, applyWorld } from './world.js';
 
 const $ = (id) => document.getElementById(id);
@@ -42,12 +43,20 @@ async function boot(saved) {
   const glow = new THREE.PointLight(0xffe0b0, 0.25, 2.5, 2);   // 手元のこぼれ光
   camera.add(glow);
   let torchOn = true, torchFlick = 0;
+  function toggleTorch() {
+    if (!torchOn && P.battery <= 0 && !useBattery()) { toast('電池が切れている', 1.2); return; }
+    torchOn = !torchOn; SND.click();
+  }
 
   const world = createWorld();          // 全員で共有する状態（扉・怪異・アイテム・クリア）
   const level = buildLevel(scene, map, world);
   const player = createPlayer(level, camera, canvas);
   const mini = createMinimap(level, $('mini'));
   const P = player.P;
+  // プレイヤー個人の状態（持ち物・電池）。world には入れない
+  Object.assign(P, { id: 'me', inv: [], invMax: 4, battery: 100 });
+  const items = createItems(scene, level, world, map);
+  let startTime = 0;   // はじめて「はじめる」を押した時から数える
   const kage = createKagebo(scene, level, world);
   // 怪異から届く出来事（マルチでは、親から全員に届く）
   function onEvent(ev) {
@@ -73,10 +82,15 @@ async function boot(saved) {
   if (saved && saved.map === MAP_URL && typeof saved.x === 'number') {
     Object.assign(P, { x: saved.x, z: saved.z, yaw: saved.yaw, pitch: saved.pitch });
     applyWorld(world, saved.world);
+    if (Array.isArray(saved.inv)) P.inv = saved.inv;
+    if (typeof saved.battery === 'number') P.battery = saved.battery;
     (saved.seen || []).forEach(i => { mini.seen[i] = 1; });
     torchOn = saved.torch !== false;
   }
-  window.claude?.hot?.snapshot?.(() => ({
+  if (!world.items.length) items.placeAll();   // 鍵や電池を、毎回ちがう場所に置く
+  let fresh = false;   // 「もう一度」を押したら、次は最初から
+  window.claude?.hot?.snapshot?.(() => fresh ? {} : ({
+    inv: P.inv, battery: P.battery,
     map: MAP_URL, x: P.x, z: P.z, yaw: P.yaw, pitch: P.pitch, torch: torchOn,
     seen: [...mini.seen.keys()].filter(i => mini.seen[i]), world: snapshotWorld(world),
   }));
@@ -86,6 +100,7 @@ async function boot(saved) {
   const toast = (t, sec = 2.2) => { $('toast').textContent = t; $('toast').style.opacity = 1; toastT = sec; };
   const begin = async () => {
     SND.initSound();
+    if (!startTime) startTime = performance.now();
     document.body.classList.remove('title', 'paused');
     playing = true;
     if (player.touch) return;
@@ -102,11 +117,38 @@ async function boot(saved) {
   // 調べる（E か 左クリック）
   let focus = null;
   function interact() {
-    if (!focus) return;
-    const res = focus.act();
-    if (res === 'door-open' || res === 'door-close') SND.door(res === 'door-open');
-    else { SND.locked(); toast(res); }
+    if (!focus || won) return;
+    const res = focus.act(P) || {};
+    if (res.sound === 'door-open' || res.sound === 'door-close') SND.door(res.sound === 'door-open');
+    else if (res.sound === 'unlock') { SND.unlock(); SND.door(true); }
+    else if (res.sound === 'pickup') SND.pickup();
+    else if (res.sound === 'locked') SND.locked();
+    if (res.msg) toast(res.msg);
+    if (res.escape) win();
+    drawInv();
   }
+  // 持ち物と電池の表示
+  function drawInv() {
+    $('inv').innerHTML = P.inv.map((it) => `<span class="${it.type}">${it.type === 'key' ? '🔑' : '🔋'} ${it.name}</span>`).join('') || '<span class="none">持ち物なし</span>';
+  }
+  drawInv();
+  // 電池：つけている間だけ減る。切れたら、持っている電池に自動で入れかえる
+  function useBattery() {
+    const i = P.inv.findIndex((it) => it.type === 'battery');
+    if (i < 0) return false;
+    P.inv.splice(i, 1); P.battery = 100; drawInv(); SND.click(); toast('電池を入れかえた', 1.5);
+    return true;
+  }
+  // 脱出
+  let won = false;
+  function win() {
+    won = true; playing = false;
+    const sec = Math.round((performance.now() - startTime) / 1000);
+    $('wintime').textContent = `かかった時間　${Math.floor(sec / 60)}分${sec % 60}秒`;
+    document.body.classList.add('won');
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+  $('again').addEventListener('click', () => { fresh = true; location.reload(); });
   // ---- 開発者モード ----
   const dev = createDev(document.body, (open) => {
     document.body.classList.toggle('devopen', open);
@@ -114,7 +156,7 @@ async function boot(saved) {
     else if (!player.touch && playing) canvas.requestPointerLock?.()?.catch?.(() => {});
   });
   const F = dev.flags;
-  F.noFlicker = false; F.bright = false; F.noFog = false; F.info = false; F.monsters = true;
+  F.noFlicker = false; F.infBattery = false; F.showItems = false; F.bright = false; F.noFog = false; F.info = false; F.monsters = true;
   const G = '動き', V = '見え方', K = '怪異', E = 'イベント', WP = 'ワープ';
   dev.toggle(G, '壁抜け', () => P.noclip, (v) => { P.noclip = v; });
   dev.toggle(G, '空を飛ぶ', () => P.fly, (v) => { P.fly = v; document.body.classList.toggle('flying', v); if (!v) P.y = P.eye; },
@@ -137,6 +179,17 @@ async function boot(saved) {
   dev.action(E, '懐中電灯をちらつかせる', () => { torchFlick = 0.34; F.noFlicker = false; });
   dev.action(E, '鍵の扉もぜんぶ開ける', () => level.doors.forEach(d => { if (!d.glass) d.target = 1; }));
   dev.action(E, '扉をぜんぶ閉める', () => level.doors.forEach(d => { d.target = 0; }));
+  const IT = '持ち物';
+  dev.action(IT, '鍵をぜんぶ持つ', () => {
+    for (const it of world.items) if (it.type === 'key' && !it.taken) { it.taken = true; it.holder = 'me'; P.inv.push({ type: it.type, key: it.key, name: it.name, id: it.id }); }
+    drawInv();
+  });
+  dev.action(IT, '電池を満タン', () => { P.battery = 100; });
+  dev.toggle(IT, '電池が減らない', () => F.infBattery, (v) => { F.infBattery = v; });
+  dev.toggle(IT, '落ちている物を光らせる', () => F.showItems, (v) => { F.showItems = v; });
+  dev.action(IT, '持ち物を捨てる', () => { P.inv = []; drawInv(); });
+  dev.action(IT, '落ちている物を置きなおす', () => { items.placeAll(); });
+  dev.action(WP, '玄関の前', () => { Object.assign(P, { x: 25.5, z: 20.6 }); });
   for (const r of map.rooms) dev.action(WP, r.name, () => {
     // 部屋の中で、ぶつからない場所を探して移動する
     for (let rad = 0; rad < 5; rad += 0.5) for (let a = 0; a < 6.28; a += 0.5) {
@@ -156,12 +209,12 @@ async function boot(saved) {
     if (e.code === 'KeyP' && (playing || dev.isOpen())) { dev.setOpen(!dev.isOpen()); return; }
     if (!playing) return;
     if (e.code === 'KeyE') interact();
-    if (e.code === 'KeyF') { torchOn = !torchOn; SND.click(); }
+    if (e.code === 'KeyF') toggleTorch();
     if (e.code === 'KeyM') $('hud').classList.toggle('hide');
     if (e.code === 'KeyV') { const m = SND.toggleMute(); toast(m ? '音：OFF' : '音：ON', 1); }
   });
   // スマホのボタン
-  $('fl').addEventListener('pointerdown', (e) => { e.stopPropagation(); torchOn = !torchOn; SND.click(); });
+  $('fl').addEventListener('pointerdown', (e) => { e.stopPropagation(); toggleTorch(); });
   $('act').addEventListener('pointerdown', (e) => { e.stopPropagation(); interact(); });
   $('mp').addEventListener('pointerdown', (e) => { e.stopPropagation(); $('hud').classList.toggle('hide'); });
   canvas.addEventListener('click', () => { if (playing && document.pointerLockElement === canvas) interact(); });
@@ -169,7 +222,7 @@ async function boot(saved) {
   function findFocus() {
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
     let best = null, bestD = 9;
-    for (const it of level.interactables) {
+    for (const it of [...level.interactables, ...items.interactables()]) {
       const dx = it.x - P.x, dz = it.z - P.z, d = Math.hypot(dx, dz);
       if (d > (it.r || 1.7)) continue;
       if ((dx * fx + dz * fz) / (d || 1) < 0.45) continue;
@@ -189,6 +242,7 @@ async function boot(saved) {
     // 世界を動かす（マルチでは親だけ）→ 見た目を合わせる（全員）
     if (!F.monsters || playing || dev.isOpen()) kage.simulate(dt, playersForWorld(), F.monsters).forEach(onEvent);
     kage.sync(camera, dt);
+    items.sync(camera, t, F.showItems);
     let near = 99;
     for (const e of world.enemies) if (!e.dying) near = Math.min(near, Math.hypot(e.x - P.x, e.z - P.z));
     const kk = { near };
@@ -204,14 +258,22 @@ async function boot(saved) {
     let k = 1;
     if (torchFlick < 0) torchFlick = 6 + Math.random() * 14;
     else if (torchFlick < 0.35 && !F.noFlicker) k = Math.random() < 0.5 ? 0.15 : 0.7;
+    if (torchOn && playing && !F.infBattery) {
+      P.battery -= dt * 100 / 240;   // 満タンで約4分
+      if (P.battery <= 0) { P.battery = 0; if (!useBattery()) { torchOn = false; toast('懐中電灯の電池が切れた……', 2.5); SND.click(); } }
+    }
+    if (P.battery < 20 && torchOn) { k *= 0.45 + P.battery / 40; if (Math.random() < 0.02) k *= 0.2; }   // 電池が少ないと暗く、ちらつく
     torch.intensity = torchOn ? 14 * k : 0;
     glow.intensity = torchOn ? 0.25 * k : 0;
+    $('batbar').style.width = P.battery + '%';
+    $('bat').classList.toggle('low', P.battery < 20);
 
     if (playing) {
       focus = findFocus();
-      $('prompt').textContent = focus ? (player.touch ? focus.label() : `E / クリック：${focus.label()}`) : '';
+      const lb = focus ? focus.label(P) : '';
+      $('prompt').textContent = focus ? (player.touch ? lb : `E / クリック：${lb}`) : '';
       $('act').classList.toggle('on', !!focus);
-      if (focus) $('act').textContent = focus.label().length > 4 ? '調べる' : focus.label();
+      if (focus) $('act').textContent = lb.startsWith('拾う') ? '拾う' : lb.length > 4 ? '調べる' : lb;
       const room = mini.draw(P);
       const name = room ? room.name : '廊下';
       if (name !== lastRoom) { lastRoom = name; $('where').textContent = name; if (room && room.type !== 'stairs') toast(name, 1.6); }
@@ -224,7 +286,7 @@ async function boot(saved) {
     requestAnimationFrame(frame);
   }
   frame();
-  window.__game = { P, kage, world, level, renderer, scene, camera, setPlaying: (v) => { playing = v; document.body.classList.toggle('title', !v); } };
+  window.__game = { P, kage, items, world, interact: () => interact(), drawInv, level, renderer, scene, camera, setPlaying: (v) => { playing = v; document.body.classList.toggle('title', !v); } };
 }
 
 const hot = window.claude?.hot;

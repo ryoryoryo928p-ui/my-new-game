@@ -129,16 +129,36 @@ export function buildLevel(scene, map, world) {
     if (!horiz) mesh.rotation.y = Math.PI / 2;
     scene.add(mesh);
     // 扉の状態は world に（全員で共有）、見た目は doorViews に分ける
-    const d = { id: 'door' + x + '_' + y, x, y, locked: c === 'L' || glass, glass, open: 0, target: 0 };
+    const lock = (map.locks || []).find((l) => l.x === x && l.y === y);
+    const key = glass ? map.exit?.key : lock?.key;
+    const keyName = glass ? map.exit?.name : lock?.name;
+    const d = { id: 'door' + x + '_' + y, x, y, locked: c === 'L' || glass, glass, key: key || null, open: 0, target: 0 };
     world.doors.push(d);
     doorViews.push({ d, mesh, horiz });
     interactables.push({
       x: x + 0.5, z: y + 0.5, door: d,
-      label: () => d.locked ? (d.glass ? '玄関のガラス戸' : '扉') : (d.target ? '閉める' : '開ける'),
-      act: () => {
-        if (d.locked) return d.glass ? '外は真っ暗だ。鍵がかかっていて開かない' : '鍵がかかっている';
+      label: (p) => {
+        if (!d.locked) return d.target ? '閉める' : '開ける';
+        if (d.key && p.inv.some((it) => it.key === d.key)) return d.glass ? '玄関の鍵で開ける' : '鍵で開ける';
+        return d.glass ? '玄関のガラス戸' : '扉';
+      },
+      // p はこの扉をさわったプレイヤー（持ち物を見る）。返す値：{ sound, msg }
+      act: (p) => {
+        if (d.locked) {
+          if (d.key && p.inv.some((it) => it.key === d.key)) {
+            if (d.glass) {   // 玄関：全部のガラス戸を開けて、脱出
+              for (const g of world.doors) if (g.glass) { g.locked = false; g.target = 1; }
+              world.flags.cleared = true;
+              return { sound: 'unlock', escape: true };
+            }
+            d.locked = false; d.target = 1;
+            return { sound: 'unlock', msg: keyName + 'で開けた' };
+          }
+          if (d.glass) return { sound: 'locked', msg: '鍵がかかっていて開かない。玄関の鍵があれば……' };
+          return { sound: 'locked', msg: keyName ? `鍵がかかっている。（${keyName}が要る）` : '鍵がかかっている' };
+        }
         d.target = d.target ? 0 : 1;
-        return d.target ? 'door-open' : 'door-close';
+        return { sound: d.target ? 'door-open' : 'door-close' };
       },
     });
   }
@@ -158,7 +178,7 @@ export function buildLevel(scene, map, world) {
     interactables.push({
       x: s.x + s.w / 2, z: s.y + s.h + 0.2, r: 1.6,
       label: () => '階段（' + (s.to || '上の階') + '）',
-      act: () => '2階はまだ準備中。上は真っ暗だ',
+      act: () => ({ sound: 'locked', msg: '2階はまだ準備中。上は真っ暗だ' }),
     });
   }
 
@@ -365,6 +385,19 @@ export function buildLevel(scene, map, world) {
     return false;
   }
 
+  // 怪異にとって通れないマス。
+  // ・鍵のかかる部屋（map.safeRooms）と、その扉のマスには、怪異は入れない（安全地帯）。
+  // ・閉じた扉は、扉を開けられる怪異（opensDoors）なら通れる（開けるのは怪異側の処理）。
+  const safeIdx = new Set((map.safeRooms || []).map((id) => map.rooms.findIndex((r) => r.id === id)).filter((i) => i >= 0));
+  function enemyBlocked(cx, cy) {
+    const c = at(cx, cy);
+    if (SOLID.has(c)) return true;
+    if (cx >= 0 && cy >= 0 && cx < W && cy < H && safeIdx.has(roomGrid[cy * W + cx])) return true;
+    if (DOOR.has(c)) { const d = doorAt.get(cy * W + cx); return !d || d.key || d.open < 0.9; }
+    return false;
+  }
+  const doorAtCell = (cx, cy) => doorAt.get(cy * W + cx);
+
   let start = { x: 1.5, z: 1.5 };
   rows.forEach((row, y) => { const x = row.indexOf('P'); if (x >= 0) start = { x: x + 0.5, z: y + 0.5 }; });
 
@@ -388,5 +421,5 @@ export function buildLevel(scene, map, world) {
     for (const b of billboards) b.rotation.y = Math.atan2(camera.position.x - b.position.x, camera.position.z - b.position.z);
   }
 
-  return { W, H, at, roomAt, blocked, aabbs, interactables, doors, lamps, start, update, map };
+  return { W, H, at, roomAt, blocked, enemyBlocked, doorAtCell, aabbs, interactables, doors, lamps, start, update, map };
 }
