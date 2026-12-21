@@ -63,21 +63,77 @@ const K = [
  {g:'g3', id:'G', name:'人体模型', tag:'七不思議', note:'理科室から歩いてくる。半分だけ中身が見えている。',
   pal:{f:'#d9b896',r:'#a8323a',p:'#d86a7a',b:'#5a7ab0',k:'#1a1a1a',w:'#e8e4d8'},
   art:['....fffr....','...ffffrr...','...fkfrkr...','...ffffrr...','....ffrr....','.....fr.....','..fffffrrr..','.ffffffprrr.','.fffffbprrr.','.ff.ffprr.rr','.ff.ffbpr.rr','.ff.fffrr.rr','.f..ffprr..r','.f..ffffr..r','....ffffrr..','....ff.rr...','....ff.rr...','....ff.rr...','....ff.rr...','...fff.rrr..']},
- {g:'g3', id:'H', name:'トイレの花子さん', tag:'七不思議', note:'おかっぱに赤いスカート。目から赤い筋。個室の扉の向こうにいる。',
-  pal:{k:'#0c0c0c',f:'#efe6da',w:'#f0f0f0',r:'#b01c28',d:'#6a0e16',s:'#d8d0c0'},
-  art:['...kkkkkk...','..kkkkkkkk..','.kkkkkkkkkk.','.kkffffffkk.','.kkfkffkfkk.','.kkfrffrfkk.','.kkkfrrfkkk.','.kk..ff..kk.','...wwwwww...','..wwwwwwww..','..fwwwwwwf..','..fwwwwwwf..','...rrrrrr...','..rrrrrrrr..','.rrrrrrrrrr.','.ddrrrrrrdd.','....ff.ff...','....ff.ff...','....ss.ss...']},
+ {g:'g3', id:'H', name:'トイレの花子さん（個室）', tag:'七不思議', make:'drawSeal', note:'ふだんはトイレの3番目の個室にいる。おかっぱ、白い服、赤いスカート、目から赤い筋。',
+  pal:{}, art:['.']},
+ {g:'g3', id:'J', name:'花子さん（徘徊形態）', tag:'固有敵・呪いの日記', make:'drawRoam', note:'日記で封が解けると、遠くに現れて校内を歩く。体も首も腕も伸び、口は耳まで裂ける。赤いスカートが目印。つま先立ちで少し浮いている。', pal:{}, art:['.']},
  {g:'g3', id:'I', name:'笑う肖像画', tag:'七不思議', note:'廊下の額縁。目が合うと口が開いて笑う。',
   pal:{g:'#b08a3a',d:'#6a5020',b:'#2a2418',f:'#c8b090',k:'#111',r:'#8a1a1a',w:'#e8e0d0'},
   art:['gggggggggggggg','gdddddddddddddg','gdbbbbbbbbbbdg','gdbbbkkkkbbbdg','gdbbkkkkkkbbdg','gdbbkffffkbbdg','gdbbfkffkfbbdg','gdbbffffffbbdg','gdbbfrwwrfbbdg','gdbbfrrrrfbbdg','gdbbbffffbbbdg','gdbbkkkkkkbbdg','gdbkkkkkkkkbdg','gdddddddddddddg','gggggggggggggg']},
 ];
 const pad = (a) => { const w = Math.max(...a.map(r => r.length)); return a.map(r => r.padEnd(w, '.').slice(0, w)); };
 let mode = 'dark';
+const C = { hair: '#08080a', hair2: '#16161a', skin: '#c9c3ba', skin2: '#a9a49c', white: '#d8d6cf', red: '#a30c18', red2: '#6c0812', blood: '#c01020', black: '#050506', teeth: '#e8e4da' };
+
+function cv(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
+function rect(g, col, x, y, w, h) { g.fillStyle = col; g.fillRect(x, y, w, h); }
+// 赤いところだけを光る絵（暗がりでも見える）に分ける
+function glowOf(c) {
+  const [o, g] = cv(c.width, c.height), d = c.getContext('2d').getImageData(0, 0, c.width, c.height), q = g.createImageData(c.width, c.height);
+  for (let i = 0; i < d.data.length; i += 4) if (d.data[i + 3] && d.data[i] > 120 && d.data[i + 1] < 50 && d.data[i + 2] < 60) { q.data[i] = d.data[i]; q.data[i + 1] = d.data[i + 1]; q.data[i + 2] = d.data[i + 2]; q.data[i + 3] = 255; }
+  g.putImageData(q, 0, 0); return o;
+}
+// 徘徊の姿（28×64）：伸びた体、腰までの髪が顔の半分をかくす、長い首と腕、耳まで裂けた口、破れた赤いスカート、つま先立ち
+function drawRoam() {
+  const [c, g] = cv(28, 64);
+  // うしろ髪（腰まで）
+  rect(g, C.hair, 8, 2, 12, 40); rect(g, C.hair2, 9, 14, 2, 28); rect(g, C.hair, 7, 22, 2, 20); rect(g, C.hair, 19, 22, 2, 16);
+  // 首（長い）と顔
+  rect(g, C.skin2, 13, 14, 3, 12);
+  rect(g, C.skin, 10, 3, 9, 12); rect(g, C.skin2, 10, 13, 9, 2);
+  // 顔の左半分は、前髪でかくす
+  rect(g, C.hair, 9, 1, 11, 4); rect(g, C.hair, 8, 4, 6, 13); rect(g, C.hair2, 11, 5, 1, 10);
+  // 右の目（白目に、赤い筋と小さい黒目）
+  rect(g, C.teeth, 15, 6, 3, 2); rect(g, C.black, 16, 6, 1, 2); rect(g, C.blood, 15, 8, 1, 6); rect(g, C.blood, 17, 8, 1, 4);
+  // 口：耳まで裂けて、中は真っ赤。歯がならぶ
+  rect(g, C.black, 11, 10, 9, 1); rect(g, C.blood, 11, 11, 9, 3); rect(g, C.red2, 13, 12, 5, 2); rect(g, C.teeth, 12, 11, 1, 1); rect(g, C.teeth, 14, 11, 1, 1); rect(g, C.teeth, 16, 11, 1, 1); rect(g, C.teeth, 18, 11, 1, 1);
+  rect(g, C.black, 19, 9, 1, 1); rect(g, C.black, 20, 8, 1, 1);
+  // 白い上着（短い）
+  rect(g, C.white, 10, 26, 9, 8); rect(g, '#bdbbb4', 10, 32, 9, 2);
+  // 長い腕（ひざより下まで）と、細く長い指
+  rect(g, C.skin2, 8, 27, 2, 20); rect(g, C.skin2, 19, 27, 2, 22);
+  for (const x of [7, 8, 9]) rect(g, C.skin, x, 47, 1, 4);
+  for (const x of [19, 20, 21]) rect(g, C.skin, x, 49, 1, 4);
+  // 赤いスカート（花子さんの目印）：下に向かって広がり、すそはやぶれてギザギザ
+  for (let y = 34; y < 54; y++) { const k = (y - 34) / 20, l = Math.round(10 - k * 4), r = Math.round(19 + k * 5); rect(g, (y % 5 === 0) ? C.red2 : C.red, l, y, r - l, 1); }
+  for (let x = 6; x < 25; x++) { const len = 54 + ((x * 7) % 5); for (let y = 54; y < len; y++) rect(g, C.red, x, y, 1, 1); }
+  rect(g, C.red2, 12, 40, 1, 12); rect(g, C.red2, 17, 38, 1, 14);
+  // 細い足（つま先立ち）
+  rect(g, C.skin2, 12, 58, 2, 5); rect(g, C.skin2, 16, 58, 2, 5); rect(g, C.skin, 12, 62, 1, 2); rect(g, C.skin, 16, 62, 1, 2);
+  return c;
+}
+// 七不思議の姿（16×26）：おかっぱ、白い服、赤いスカート、目から赤い筋
+function drawSeal() {
+  const [c, g] = cv(16, 26);
+  rect(g, C.hair, 3, 1, 10, 9); rect(g, C.hair, 2, 4, 2, 6); rect(g, C.hair, 12, 4, 2, 6);
+  rect(g, C.skin, 4, 4, 8, 7); rect(g, C.hair, 4, 3, 8, 2);
+  rect(g, C.black, 5, 6, 2, 2); rect(g, C.black, 9, 6, 2, 2);
+  rect(g, C.blood, 5, 8, 1, 7); rect(g, C.blood, 10, 8, 1, 6);
+  rect(g, C.red2, 7, 10, 2, 1);
+  rect(g, C.white, 4, 11, 8, 6); rect(g, C.skin, 3, 12, 1, 5); rect(g, C.skin, 12, 12, 1, 5);
+  rect(g, C.red, 3, 16, 10, 7); rect(g, C.red2, 5, 17, 1, 6); rect(g, C.red2, 10, 17, 1, 6);
+  rect(g, C.skin2, 5, 23, 2, 3); rect(g, C.skin2, 9, 23, 2, 3);
+  return c;
+}
+
+const MAKE = { drawSeal, drawRoam };
 const sprite = (k) => {
+  if (k.make) return MAKE[k.make]();
   const a = pad(k.art), c = document.createElement('canvas'); c.width = a[0].length; c.height = a.length;
   const g = c.getContext('2d'); a.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.' && k.pal[ch]) { g.fillStyle = k.pal[ch]; g.fillRect(x, y, 1, 1); } }));
   return c;
 };
 const glowOnly = (k) => {   // 目など、暗い中でも見える色だけの絵
+  if (k.make) return glowOf(MAKE[k.make]());
   const a = pad(k.art), c = document.createElement('canvas'); c.width = a[0].length; c.height = a.length;
   const g = c.getContext('2d'); a.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'e' || (k.glow && k.pal[ch] === k.glow)) { g.fillStyle = k.pal[ch]; g.fillRect(x, y, 1, 1); } }));
   return c;

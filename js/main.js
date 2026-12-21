@@ -7,6 +7,9 @@ import * as SND from './sound.js';
 import { createDev } from './dev.js';
 import { createKagebo } from './kagebo.js';
 import { createItems } from './items.js';
+import { createBoxes } from './boxes.js';
+import { createHanako } from './hanako.js';
+import { TOOLS, TUNE, newBox } from './tools.js';
 import { createLife } from './life.js';
 import { createWorld, snapshotWorld, applyWorld } from './world.js';
 import { runTitle } from './title.js';
@@ -71,9 +74,11 @@ async function boot(saved) {
   const mini = createMinimap(level, $('mini'));
   const P = player.P;
   // プレイヤー個人の状態（持ち物・電池）。world には入れない
-  Object.assign(P, { id: net ? net.id : 'me', inv: [], invMax: 4, battery: 100 });
+  Object.assign(P, { id: net ? net.id : 'me', inv: [], invMax: 4, battery: 100, box: null, curse: false });
   const others = createOthers(scene);   // ほかのプレイヤーの姿（マルチ）
   const items = createItems(scene, level, world, map);
+  const boxes = createBoxes(scene, level, world, map);
+  const hanako = createHanako(scene, level, world);
   let startTime = 0;   // はじめて「はじめる」を押した時から数える
   const kage = createKagebo(scene, level, world);
   // 怪異から届く出来事（マルチでは、親から全員に届く）
@@ -81,7 +86,16 @@ async function boot(saved) {
     if (ev.type === 'lit') SND.hiss();
     if (ev.type === 'lurk') SND.whisper(0);
     if (isHost) net.broadcast({ t: 'ev', ev });
-    if (ev.type === 'touch' && ev.player === P.id) { if (life.damage(1, 'kage')) { SND.sting(); hurt(); } }
+    if (ev.type === 'door') SND.creak();
+    if (ev.type === 'hanako') { if (isHost || !net) hanako.banish(); }   // 触れたら、しばらく消える（あとで別の場所に出る）
+    if (ev.type === 'touch' && ev.player === P.id) {
+      if (guardHit(false)) return;
+      if (life.damage(1, 'kage')) { SND.sting(); hurt(); }
+    }
+    if (ev.type === 'hanako' && ev.player === P.id) {
+      if (guardHit(true)) return;
+      if (life.damage(TUNE.hanako.hit, 'hanako')) { SND.sting(); hurt(); toast('……花子さんに、触れられた', 2.5); }
+    }
   }
   // 懐中電灯など、怪異の判定に使うプレイヤーの情報（マルチでは、ほかの人の分もここに並ぶ）
   const fwdV = new THREE.Vector3();
@@ -93,7 +107,7 @@ async function boot(saved) {
     camera.getWorldDirection(fwdV);
     return { id: P.id, x: P.x, y: camera.position.y, z: P.z, fx: fwdV.x, fy: fwdV.y, fz: fwdV.z,
       torch: torchOn && torch.intensity > 3, range: 12, angle: torch.angle,
-      hidden: !!P.hiding, hideFront: P.hiding?.front, down: P.life !== 'ok' };
+      hidden: !!P.hiding, hideFront: P.hiding?.front, down: P.life !== 'ok', hp: P.hp, curse: !!P.curse };
   }
   let shake = 0;
   function hurt() {
@@ -141,7 +155,9 @@ async function boot(saved) {
     torchOn = saved.torch !== false;
   }
   if (isGuest) applyWorld(world, choice.welcome.world);   // 入った人は、親の世界をもらう
-  if (!world.items.length && !isGuest) items.placeAll(net ? net.conns.size + 1 : 1);   // 電池は、人数がふえた分だけふやす
+  if (!world.items.length && !isGuest) items.placeAll(net ? net.conns.size + 1 : 1);
+  if (!world.boxes.length && !isGuest) boxes.placeAll(net ? net.conns.size + 1 : 1);
+  if (!world.hanako && !isGuest) hanako.reset();   // 電池は、人数がふえた分だけふやす
   if (net) life.opt.rule = 'team';   // マルチでは、倒れたら仲間を待つ   // 鍵や電池を、毎回ちがう場所に置く
   let fresh = false;   // 「もう一度」を押したら、次は最初から
   window.claude?.hot?.snapshot?.(() => (fresh || net) ? {} : ({
@@ -173,15 +189,27 @@ async function boot(saved) {
   function interact() {
     if (!focus || won) return;
     if (focus.player) { net && reviveFriend(focus.player); return; }
-    if (isGuest && focus.key) { net.send({ t: 'act', key: focus.key, inv: P.inv }); return; }   // 子は親に頼む
-    const res = focus.act(P) || {};
+    if (focus.hold) { toast(player.touch ? '押し続けて開ける' : `${KB.first('use')} を長押しで開ける`, 1.2); return; }
+    doAct(focus);
+  }
+  function doAct(f) {
+    if (isGuest && f.key) { net.send({ t: 'act', key: f.key, inv: P.inv, box: P.box }); return; }   // 子は親に頼む
+    const res = f.act(P) || {};
+    if (res.noise && !isGuest) kage.noise(res.noise.x, res.noise.z, res.noise.r);
     showResult(res);
+  }
+  // 長押し（助け起こす・箱を開ける）を始める。医療箱があれば、倒れた仲間はワンタッチで起こせる
+  function startUse() {
+    if (focus?.player) { if (P.box?.type === 'medkit' && P.box.uses > 0) { useTool(); return; } holding = true; }
+    else if (focus?.hold) holding = true;
+    else interact();
   }
   function showResult(res) {
     if (res.sound === 'door-open' || res.sound === 'door-close') SND.door(res.sound === 'door-open');
     else if (res.sound === 'unlock') { SND.unlock(); SND.door(true); }
     else if (res.sound === 'pickup') SND.pickup();
     else if (res.sound === 'locked') SND.locked();
+    else if (res.sound === 'box') SND.box();
     if (res.msg) toast(res.msg);
     if (res.escape) win();
     if (res.hide) enterHide(res.hide);
@@ -291,6 +319,16 @@ async function boot(saved) {
   dev.action(E, '懐中電灯をちらつかせる', () => { torchFlick = 0.34; F.noFlicker = false; });
   dev.action(E, '鍵の扉もぜんぶ開ける', () => level.doors.forEach(d => { if (!d.glass) d.target = 1; }));
   dev.action(E, '扉をぜんぶ閉める', () => level.doors.forEach(d => { d.target = 0; }));
+  const TL = '道具・花子さん';
+  for (const id of Object.keys(TOOLS)) dev.action(TL, `${TOOLS[id].icon} ${TOOLS[id].name}をもらう`, () => { P.box = newBox(id); toolHud(); });
+  dev.action(TL, '道具を捨てる', () => { P.box = null; toolHud(); });
+  dev.action(TL, 'すべての箱を開ける（中身は出ない）', () => { world.boxes.forEach((b) => { b.open = true; }); });
+  dev.action(TL, '箱を置きなおす', () => { boxes.placeAll(net ? net.conns.size + 1 : 1); });
+  dev.action(TL, '花子さんを出す（封を解く・すぐ出現）', () => { world.flags.curse = true; world.hanako = { form: 'gone', goneT: 0 }; hanako.spawn(playersForWorld()); });
+  dev.action(TL, '花子さんを個室にもどす', () => { hanako.reset(); P.curse = false; });
+  dev.action(TL, '花子さんをひるませる（6秒）', () => hanako.stun(TUNE.stunSec));
+  dev.action(TL, '花子さんの個室へワープ', () => { Object.assign(P, { x: hanako.SEAL.x - 2.2, z: hanako.SEAL.z, yaw: -Math.PI / 2, pitch: 0 }); });
+  dev.action(TL, '呪い（雑魚がよける）をオフ', () => { P.curse = false; });
   const IT = '持ち物';
   dev.action(IT, '鍵をぜんぶ持つ', () => {
     for (const it of world.items) if (it.type === 'key' && !it.taken) { it.taken = true; it.holder = 'me'; P.inv.push({ type: it.type, key: it.key, name: it.name, id: it.id }); }
@@ -324,7 +362,8 @@ async function boot(saved) {
     if (!playing) return;
     if (P.life === 'down') { if ($('retry').style.display !== 'none' && (KB.is(e.code, 'use') || KB.is(e.code, 'exit') || e.code === 'KeyR')) life.respawn(); return; }
     if (P.hiding && (KB.is(e.code, 'use') || KB.is(e.code, 'exit'))) { exitHide(); return; }
-    if (KB.is(e.code, 'use') && !e.repeat) { if (focus?.player) holding = true; else interact(); }
+    if (KB.is(e.code, 'use') && !e.repeat) startUse();
+    if (KB.is(e.code, 'tool') && !e.repeat) useTool();
     if (KB.is(e.code, 'torch') && !e.repeat) toggleTorch();
     if (KB.is(e.code, 'map') && !e.repeat) cycleMap();
     if (KB.is(e.code, 'mute') && !e.repeat) { const m = SND.toggleMute(); toast(m ? '音：OFF' : '音：ON', 1); }
@@ -333,10 +372,13 @@ async function boot(saved) {
   addEventListener('blur', () => { holding = false; });
   // スマホのボタン
   $('fl').addEventListener('pointerdown', (e) => { e.stopPropagation(); toggleTorch(); });
-  $('act').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (P.life === 'down') return; if (P.hiding) exitHide(); else if (focus?.player) holding = true; else interact(); });
+  $('act').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (P.life === 'down') return; if (P.hiding) exitHide(); else startUse(); });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('act').addEventListener(ev, () => { holding = false; });
   $('mp').addEventListener('pointerdown', (e) => { e.stopPropagation(); cycleMap(); });
   // 左クリック：懐中電灯のオン／オフ（調べるのは E）
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('mousedown', (e) => { if (e.button === 2 && playing && document.pointerLockElement === canvas) useTool(); });
+  $('tl').addEventListener('pointerdown', (e) => { e.stopPropagation(); useTool(); });
   canvas.addEventListener('click', () => {
     if (P.life === 'down' && $('retry').style.display !== 'none') { life.respawn(); return; }
     if (playing && document.pointerLockElement === canvas && P.life === 'ok') { if (KB.options.clickTorch) toggleTorch(); else if (P.hiding) exitHide(); else interact(); } });
@@ -344,7 +386,7 @@ async function boot(saved) {
   function findFocus() {
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
     let best = null, bestD = 9;
-    for (const it of [...level.interactables, ...items.interactables(), ...friendTargets()]) {
+    for (const it of [...level.interactables, ...items.interactables(), ...boxes.interactables(), ...friendTargets()]) {
       const dx = it.x - P.x, dz = it.z - P.z, d = Math.hypot(dx, dz);
       if (d > (it.r || 1.7)) continue;
       if ((dx * fx + dz * fz) / (d || 1) < 0.45) continue;
@@ -363,31 +405,132 @@ async function boot(saved) {
     if (!net) return [];
     return others.list().filter((s) => s && s.down && !s.hidden).map((s) => ({ x: s.x, z: s.z, r: 1.6, player: s.id, label: () => '助け起こす（長押し）', act: () => ({}) }));
   }
-  const REVIVE_SEC = 3;       // 助け起こすのに、押し続ける秒数（すぐ起こせてしまわないように）
-  let holding = false, holdT = 0, holdOf = null;
+    let holding = false, holdT = 0, holdOf = null;
   function updateHold(dt) {
-    const f = (P.life === 'ok' && !P.hiding && playing) ? focus : null;
-    if (holding && f?.player) {
-      if (holdOf !== f.player) { holdOf = f.player; holdT = 0; }
+    const f0 = (P.life === 'ok' && !P.hiding && playing) ? focus : null;
+    const f = f0 && (f0.player || f0.hold) ? f0 : null;
+    const need = f ? (f.player ? TUNE.reviveSec : f.hold) : 1, id = f ? (f.player || f.key) : null;
+    if (holding && f) {
+      if (holdOf !== id) { holdOf = id; holdT = 0; }
       holdT += dt;
-      if (holdT >= REVIVE_SEC) { reviveFriend(f.player); holding = false; holdT = 0; holdOf = null; }
-    } else { holdT = 0; holdOf = null; if (!f?.player) holding = false; }
+      if (holdT >= need) { holding = false; holdT = 0; holdOf = null; if (f.player) reviveFriend(f.player); else doAct(f); }
+    } else { holdT = 0; holdOf = null; if (!f) holding = false; }
     const on = holdT > 0;
     $('hold').style.display = on ? 'block' : 'none';
-    if (on) $('holdbar').style.width = Math.min(100, holdT / REVIVE_SEC * 100) + '%';
+    if (on) { $('holdbar').style.width = Math.min(100, holdT / need * 100) + '%'; $('holdtxt').textContent = f.player ? '助け起こしている……' : '箱を開けている……'; }
   }
   function reviveFriend(id) {
     if (isHost) net.send(id, { t: 'revive', by: P.id }); else net.send({ t: 'revive', target: id });
     SND.rise(); toast('仲間を助け起こした', 1.6);
   }
+
+  // ---- 箱でもらった道具 ----
+  const toolHud = () => {
+    const el = $('tool'), b = P.box;
+    el.style.display = b ? 'block' : 'none';
+    if (!b) return;
+    const T = TOOLS[b.type];
+    const st = b.type === 'diary' ? (b.active ? '発動中' : '未使用') : b.type === 'rosary' ? (b.cd > 0 ? `回復まで${Math.ceil(b.cd)}秒` : '守っている') : `残り${b.uses}`;
+    const txt = `${T.icon} ${T.name} <b>${st}${b.cd > 0 && b.type !== 'rosary' ? '…' : ''}</b>`;
+    if (el.dataset.t !== txt) { el.innerHTML = txt; el.dataset.t = txt; }
+    el.classList.toggle('cool', b.cd > 0);
+  };
+  function guardHit(boss) {   // 銀のロザリオ：攻撃を1回防ぐ（固有敵には1回だけ）
+    const b = P.box;
+    if (!b || b.type !== 'rosary' || b.cd > 0 || (boss && b.bossUsed)) return false;
+    b.cd = TUNE.rosaryCool; if (boss) b.bossUsed = true;
+    SND.guard(); toast('銀のロザリオが、攻撃を払った', 2.4); return true;
+  }
+  const aimState = () => { camera.getWorldDirection(fwdV); return { x: P.x, z: P.z, fx: fwdV.x, fy: fwdV.y, fz: fwdV.z }; };
+  function useTool() {
+    if (!playing || P.life !== 'ok' || won) return;
+    const b = P.box;
+    if (!b) { toast('道具を持っていない（古い木箱をさがそう）', 1.8); return; }
+    if (P.hiding) { toast('ロッカーの中では使えない', 1.4); return; }
+    if (b.type === 'rosary') { toast('ロザリオは、持っているだけで守ってくれる', 2); return; }
+    if (b.cd > 0) return;
+    const req = { aim: aimState() };
+    if (b.type === 'medkit') {
+      const near = others.list().filter((f) => f && Math.hypot(f.x - P.x, f.z - P.z) < 2.2).sort((a, c) => (c.down ? 1 : 0) - (a.down ? 1 : 0));
+      const f = near.find((q) => q.down) || near.find((q) => q.hp < P.hpMax);
+      if (f) { req.friend = f.id; req.friendDown = !!f.down; } else if (P.hp < P.hpMax) req.self = true;
+      else { toast('いまは使わなくてよさそうだ', 1.5); return; }
+    } else if (b.type === 'ward') {
+      let dd = null, bestD = 2.6;
+      for (const d of level.doors) { const dist = Math.hypot(d.x + 0.5 - P.x, d.y + 0.5 - P.z); if (dist < bestD) { bestD = dist; dd = d; } }
+      let room = null;
+      if (dd) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const r = level.roomAt(dd.x + 0.5 + dx, dd.y + 0.5 + dy); if (r && r.type !== 'stairs' && !(map.safeRooms || []).includes(r.id)) { room = { x: r.x, y: r.y, w: r.w, h: r.h, id: r.id }; break; } }
+      if (!room) { toast('扉の前で使う（その部屋に怪異が入れなくなる）', 2); return; }
+      req.room = room;
+    } else if (b.type === 'diary' && b.active) { toast('日記の封は、もう解けている……', 1.8); return; }
+    b.cd = 0.4;
+    if (isGuest) { net.send({ t: 'tool', box: { ...b }, req }); return; }
+    const out = resolveTool(P.id, { ...b }, req);
+    dispatchTarget(P.id, out); applyToolRes(out);
+  }
+  // 親（ひとり用は自分）が、道具の効き目を世界におこなう
+  function resolveTool(uid, box, req) {
+    const a = req.aim, out = { ok: true, box };
+    const use = () => { box.uses--; if (box.uses <= 0) out.box = null; };
+    switch (box.type) {
+      case 'salt': {
+        const n = kage.banishCone(a, TUNE.saltRange, TUNE.saltCos); box.cd = TUNE.saltCool; out.sound = 'salt';
+        if (n > 0) { use(); out.msg = `塩で影法師を払った${out.box ? `（残り${box.uses}）` : '（塩がなくなった）'}`; } else out.msg = '塩をまいた……何もいない';
+        break;
+      }
+      case 'katana': {
+        out.sound = 'slash'; out.box = null;
+        const n = kage.banishCone(a, TUNE.katanaRange, 0.3);
+        const h = world.hanako;
+        let stunned = false;
+        if (h?.form === 'roam') { const dx = h.x - a.x, dz = h.z - a.z, d = Math.hypot(dx, dz); if (d < TUNE.katanaRange + 0.5 && (dx * a.fx + dz * a.fz) / (d || 1) > 0.2) { hanako.stun(TUNE.stunSec); stunned = true; } }
+        out.msg = stunned ? '妖刀が花子さんをひるませた！　逃げろ！' : n ? `妖刀で${n}体を斬った` : '妖刀を振った……（なにもいない）';
+        break;
+      }
+      case 'medkit': {
+        out.sound = 'heal';
+        if (req.friend) { if (req.friendDown) out.reviveId = req.friend; else out.healId = req.friend; out.msg = '医療箱で仲間を助けた'; }
+        else { out.healId = uid; out.msg = 'ハートが全回復した'; }
+        use(); break;
+      }
+      case 'diary': {
+        if (world.flags.curse) { out.msg = '日記の封は、もう解けている'; break; }
+        hanako.release(); box.active = true; box.uses = 0; out.curse = true; out.sound = 'curse';
+        out.msg = '日記が開いた……強い呪いで影は寄ってこないが、「何か」が目を覚ました'; break;
+      }
+      case 'ward': {
+        const r = req.room;
+        world.wards = world.wards.filter((w) => w.until > world.time);
+        world.wards.push({ x: r.x, y: r.y, w: r.w, h: r.h, until: world.time + TUNE.wardSec });
+        kage.expel(r); out.sound = 'ward'; out.msg = '結界を張った。5分間、怪異は入れない'; out.box = null; break;
+      }
+    }
+    return out;
+  }
+  function dispatchTarget(uid, out) {   // 親が、ほかの人への効き目を届ける
+    for (const [k, t] of [['reviveId', 'revive'], ['healId', 'heal']]) {
+      const to = out[k]; if (!to || to === uid) continue;
+      if (to === P.id) { if (t === 'revive') life.revive(uid); else { life.heal(life.MAX); drawHp(); } }
+      else net?.send(to, t === 'revive' ? { t: 'revive', by: uid } : { t: 'heal' });
+    }
+  }
+  function applyToolRes(out) {   // 使った本人の画面
+    if (out.box !== undefined) P.box = out.box;
+    if (out.healId === P.id) { life.heal(life.MAX); drawHp(); }
+    if (out.curse) P.curse = true;
+    if (out.sound) SND[out.sound]?.();
+    if (out.msg) toast(out.msg, 2.6);
+    toolHud();
+  }
   function hostAct(id, m) {   // 親：子から届いた「調べる」を、親の世界でおこなう
-    const it = [...level.interactables, ...items.interactables()].find((x) => x.key === m.key);
+    const it = [...level.interactables, ...items.interactables(), ...boxes.interactables()].find((x) => x.key === m.key);
     if (!it) return;
-    const p = { id, inv: Array.isArray(m.inv) ? m.inv.slice(0, 4) : [], invMax: 4 };
+    const p = { id, inv: Array.isArray(m.inv) ? m.inv.slice(0, 4) : [], invMax: 4, box: m.box || null };
     const res = it.act(p) || {};
+    if (res.noise) kage.noise(res.noise.x, res.noise.z, res.noise.r);
     const out = { sound: res.sound, msg: res.msg, escape: res.escape };
     if (res.hide) { res.hide.state.occupant = id; out.hideKey = res.hide.state.id; }
-    net.send(id, { t: 'actres', res: out, inv: p.inv });
+    net.send(id, { t: 'actres', res: out, inv: p.inv, box: p.box });
   }
   if (isHost) {
     $('room').textContent = '部屋コード ' + net.code + '　1人';
@@ -404,6 +547,7 @@ async function boot(saved) {
     net.on('msg', (id, m) => {
       if (m.t === 'me') { remote.set(id, { ...m.s, id }); heard.set(id, performance.now()); }
       else if (m.t === 'act') hostAct(id, m);
+      else if (m.t === 'tool') { if (m.box && TOOLS[m.box.type] && m.req) { const out = resolveTool(id, m.box, m.req); dispatchTarget(id, out); net.send(id, { t: 'toolres', res: out }); } }
       else if (m.t === 'bye') { heard.delete(id); net.conns.get(id)?.close(); if (net.conns.delete(id)) net.emit('leave', id); }
       else if (m.t === 'unhide') { const h = world.hides.find((x) => x.id === m.id); if (h && h.occupant === id) h.occupant = null; }
       else if (m.t === 'revive') { if (m.target === P.id) life.revive(id); else net.send(m.target, { t: 'revive', by: id }); }
@@ -419,7 +563,9 @@ async function boot(saved) {
         netPlayers = m.players;
         if (keep) { const h = world.hides.find((x) => x.id === keep); if (h) h.occupant = P.id; }
         $('room').textContent = '部屋コード ' + net.code + '　' + m.players.length + '人';
-      } else if (m.t === 'actres') { P.inv = m.inv; showResult(m.res); }
+      } else if (m.t === 'actres') { P.inv = m.inv; P.box = m.box || null; showResult(m.res); toolHud(); }
+      else if (m.t === 'toolres') applyToolRes(m.res);
+      else if (m.t === 'heal') { life.heal(life.MAX); drawHp(); SND.heal(); toast('仲間の医療箱で、ハートが回復した', 2); }
       else if (m.t === 'ev') onEvent(m.ev);
       else if (m.t === 'revive') life.revive(m.by);
       else if (m.t === 'bye') net.emit('lost');
@@ -450,11 +596,20 @@ async function boot(saved) {
     if (ev === 'step') SND.step(P.running);
     level.update(dt, t, camera);
     // 世界を動かす（マルチでは親だけ）→ 見た目を合わせる（全員）
-    if (!isGuest && (!F.monsters || playing || dev.isOpen() || isHost)) kage.simulate(dt, playersForWorld(), F.monsters).forEach(onEvent);
+    if (!isGuest) world.time += dt;
+    if (!isGuest && (!F.monsters || playing || dev.isOpen() || isHost)) {
+      const pl = playersForWorld();
+      kage.simulate(dt, pl, F.monsters).forEach(onEvent);
+      if (playing || isHost) hanako.simulate(dt, pl, F.monsters).forEach(onEvent);
+    }
+    if (P.box && P.box.cd > 0) P.box.cd = Math.max(0, P.box.cd - dt);
     if (net) netTick(dt);
     others.update(netPlayers, P.id, camera, dt);
     if (world.flags.cleared && !won) win();   // だれかが玄関を開けたら、全員で脱出
     kage.sync(camera, dt);
+    hanako.sync(camera, t);
+    boxes.sync(camera, t, dt, F.showItems);
+    toolHud();
     items.sync(camera, t, F.showItems);
     let near = 99;
     for (const e of world.enemies) if (!e.dying) near = Math.min(near, Math.hypot(e.x - P.x, e.z - P.z));
@@ -506,7 +661,7 @@ async function boot(saved) {
     requestAnimationFrame(frame);
   }
   frame();
-  window.__game = { torchOn: () => torchOn, P, others, net, reviveFriend, life, exitHide, kage, items, world, interact: () => interact(), drawInv, level, renderer, scene, camera, setPlaying: (v) => { playing = v; document.body.classList.toggle('title', !v); } };
+  window.__game = { boxes, hanako, useTool, resolveTool, TOOLS, torchOn: () => torchOn, P, others, net, reviveFriend, life, exitHide, kage, items, world, interact: () => interact(), drawInv, level, renderer, scene, camera, setPlaying: (v) => { playing = v; document.body.classList.toggle('title', !v); } };
 }
 
 const hot = window.claude?.hot;

@@ -49,6 +49,7 @@ export function buildLevel(scene, map, world) {
     sofa: lam({ color: 0x4a1f1f }),
     cardboard: lam({ color: 0x8a6c44 }),
     partition: lam({ color: 0x8a9aa6 }),
+    mirror: lam({ color: 0x8794a0, emissive: 0x151a20 }),
     step: lam({ color: 0x6d6a62 }),
     lamp: lam({ color: 0xd8d8d0, emissive: 0xffffff, emissiveIntensity: 0 }),
     lampOn: lam({ color: 0xd8d8d0, emissive: 0xe8f0ff, emissiveIntensity: 0 }),
@@ -65,6 +66,7 @@ export function buildLevel(scene, map, world) {
     if (!batches.has(mat)) batches.set(mat, []);
     batches.get(mat).push(m4.clone());
   }
+  const landmarks = {};   // 目印の場所（花子さんの個室など）
   const aabbs = [];   // 家具の当たり判定（床から見た四角）
   function solid(x0, z0, x1, z1) { aabbs.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1) }); }
 
@@ -284,15 +286,26 @@ export function buildLevel(scene, map, world) {
         break;
       }
       case 'toilet': {
+        // 東のかべぎわに個室が3つ（入口から少しはなして）。手前の2つは扉が閉まっていて、3つめ（花子さんの個室）は扉が少し開いている
+        const sx0 = x1 - 1.9, zc = (k) => z0 + 3.0 + k * 1.3;
+        for (let k = 0; k <= 3; k++) { const zb = z0 + 2.35 + k * 1.3; box(M.partition, x1 - 0.95, 0.95, zb, 1.9, 1.8, 0.04); solid(sx0, zb - 0.03, x1, zb + 0.03); }
         for (let k = 0; k < 3; k++) {
-          const z = z0 + 0.7 + k * 1.4;
-          box(M.partition, x1 - 1.6, 0.95, z + 0.7, 1.4, 1.8, 0.04);
-          box(M.white, x1 - 0.5, 0.25, z, 0.5, 0.4, 0.4);
-          solid(x1 - 0.8, z - 0.25, x1, z + 0.25);
+          box(M.white, x1 - 0.5, 0.25, zc(k), 0.5, 0.4, 0.4);     // 便器
+          box(M.white, x1 - 0.2, 0.6, zc(k), 0.2, 0.5, 0.36);     // タンク
+          if (k < 2) { box(M.partition, sx0, 0.9, zc(k), 0.04, 1.6, 1.0); solid(sx0 - 0.05, zc(k) - 0.5, sx0 + 0.05, zc(k) + 0.5); }
         }
-        box(M.partition, x1 - 2.3, 0.95, z0 + 0.7 + 1.4, 0.04, 1.8, 0.9);
-        solid(x1 - 2.35, z0 + 1.6, x1 - 2.25, z0 + 2.5);
-        for (let k = 0; k < 2; k++) { box(M.white, x0 + 0.3, 0.75, z0 + 2 + k * 1.2, 0.45, 0.2, 0.6); solid(x0, z0 + 1.7 + k * 1.2, x0 + 0.55, z0 + 2.3 + k * 1.2); }
+        const hz = zc(2) - 0.5, ry = -1.2;   // 3つめの扉：かどを軸に、少し開いて止まっている
+        box(M.partition, sx0 + 0.5 * Math.sin(ry), 0.9, hz + 0.5 * Math.cos(ry), 0.04, 1.6, 1.0, ry);
+        solid(sx0 - 0.5, hz - 0.03, sx0 + 0.05, hz + 0.4);
+        landmarks.hanako = { x: x1 - 1.0, z: zc(2) };
+        // 洗面台と鏡（西のかべ）
+        for (let k = 0; k < 3; k++) {
+          const z = z0 + 2.6 + k * 1.5;
+          box(M.white, x0 + 0.3, 0.8, z, 0.5, 0.15, 0.6); box(M.white, x0 + 0.22, 0.4, z, 0.28, 0.8, 0.3);
+          box(M.mirror, x0 + 0.04, 1.55, z, 0.04, 0.8, 0.7);
+          solid(x0, z - 0.32, x0 + 0.55, z + 0.32);
+        }
+        box(M.metal, x0 + 0.5, 0.2, z1 - 0.7, 0.4, 0.4, 0.4); solid(x0 + 0.25, z1 - 0.95, x0 + 0.75, z1 - 0.45);   // バケツ
         break;
       }
       case 'storage': {
@@ -421,7 +434,8 @@ export function buildLevel(scene, map, world) {
     const c = at(cx, cy);
     if (SOLID.has(c)) return true;
     if (cx >= 0 && cy >= 0 && cx < W && cy < H && safeIdx.has(roomGrid[cy * W + cx])) return true;
-    if (DOOR.has(c)) { const d = doorAt.get(cy * W + cx); return !d || d.key || d.open < 0.9; }
+    if (DOOR.has(c)) { const d = doorAt.get(cy * W + cx); if (!d || d.key || d.open < 0.9) return true; }
+    for (const w of world.wards) if (w.until > world.time && cx >= w.x && cx < w.x + w.w && cy >= w.y && cy < w.y + w.h) return true;   // 結界の中
     return false;
   }
   const doorAtCell = (cx, cy) => doorAt.get(cy * W + cx);
@@ -449,5 +463,5 @@ export function buildLevel(scene, map, world) {
     for (const b of billboards) b.rotation.y = Math.atan2(camera.position.x - b.position.x, camera.position.z - b.position.z);
   }
 
-  return { W, H, at, roomAt, blocked, enemyBlocked, doorAtCell, aabbs, interactables, hides, doors, lamps, start, update, map };
+  return { W, H, at, roomAt, blocked, enemyBlocked, doorAtCell, aabbs, interactables, hides, doors, lamps, start, update, map, landmarks };
 }

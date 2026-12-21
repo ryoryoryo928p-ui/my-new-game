@@ -6,16 +6,16 @@
 <title>廃校（試作）</title>
 <meta name="claude:search" content="夜の廃校の1階を一人称で歩き回るローポリ3Dホラーの試作。暗がりから近づく影法師に懐中電灯を当てて消し、鍵と電池を拾って玄関から脱出する。ロッカーに隠れてやり過ごすこともできる。PCはキーボードとマウス、スマホは指で操作する。懐中電灯で暗い教室や廊下、保健室や理科室を照らし、引き戸を開けて探索する。ドット絵の小物と、歩いた所だけ描かれる地図つき。">
 <!-- stamp:start（tools/stamp.py が書きかえる） -->
-<link rel="stylesheet" href="style.css?v=1222-0336">
-<script type="importmap">{"imports": {"./js/dev.js": "./js/dev.js?v=1222-0336", "./js/items.js": "./js/items.js?v=1222-0336", "./js/kagebo.js": "./js/kagebo.js?v=1222-0336", "./js/keys.js": "./js/keys.js?v=1222-0336", "./js/level.js": "./js/level.js?v=1222-0336", "./js/life.js": "./js/life.js?v=1222-0336", "./js/main.js": "./js/main.js?v=1222-0336", "./js/minimap.js": "./js/minimap.js?v=1222-0336", "./js/net.js": "./js/net.js?v=1222-0336", "./js/others.js": "./js/others.js?v=1222-0336", "./js/player.js": "./js/player.js?v=1222-0336", "./js/settings.js": "./js/settings.js?v=1222-0336", "./js/sound.js": "./js/sound.js?v=1222-0336", "./js/sprites.js": "./js/sprites.js?v=1222-0336", "./js/stages.js": "./js/stages.js?v=1222-0336", "./js/tex.js": "./js/tex.js?v=1222-0336", "./js/title.js": "./js/title.js?v=1222-0336", "./js/world.js": "./js/world.js?v=1222-0336", "./vendor/three.core.js": "./vendor/three.core.js?v=1222-0336", "./vendor/three.module.js": "./vendor/three.module.js?v=1222-0336"}}</script>
+<link rel="stylesheet" href="style.css?v=1222-0404">
+<script type="importmap">{"imports": {"./js/anim.js": "./js/anim.js?v=1222-0404", "./js/boxes.js": "./js/boxes.js?v=1222-0404", "./js/dev.js": "./js/dev.js?v=1222-0404", "./js/hanako.js": "./js/hanako.js?v=1222-0404", "./js/items.js": "./js/items.js?v=1222-0404", "./js/kagebo.js": "./js/kagebo.js?v=1222-0404", "./js/keys.js": "./js/keys.js?v=1222-0404", "./js/level.js": "./js/level.js?v=1222-0404", "./js/life.js": "./js/life.js?v=1222-0404", "./js/main.js": "./js/main.js?v=1222-0404", "./js/minimap.js": "./js/minimap.js?v=1222-0404", "./js/net.js": "./js/net.js?v=1222-0404", "./js/others.js": "./js/others.js?v=1222-0404", "./js/player.js": "./js/player.js?v=1222-0404", "./js/settings.js": "./js/settings.js?v=1222-0404", "./js/sound.js": "./js/sound.js?v=1222-0404", "./js/sprites.js": "./js/sprites.js?v=1222-0404", "./js/stages.js": "./js/stages.js?v=1222-0404", "./js/tex.js": "./js/tex.js?v=1222-0404", "./js/title.js": "./js/title.js?v=1222-0404", "./js/tools.js": "./js/tools.js?v=1222-0404", "./js/world.js": "./js/world.js?v=1222-0404", "./vendor/three.core.js": "./vendor/three.core.js?v=1222-0404", "./vendor/three.module.js": "./vendor/three.module.js?v=1222-0404"}}</script>
 <!-- stamp:end -->
 </head>
 <body class="title">
 <canvas id="view"></canvas>
-<div id="hud"><canvas id="mini"></canvas><div id="where"></div><div id="hp"></div><div id="bat"><i id="batbar"></i></div><div id="inv"></div></div>
+<div id="hud"><canvas id="mini"></canvas><div id="where"></div><div id="hp"></div><div id="bat"><i id="batbar"></i></div><div id="inv"></div><div id="tool"></div></div>
 <div id="cross"></div><div id="hurt"></div><div id="hideov"></div><div id="downov"><p id="downmsg">倒れた……</p><p id="downsub"></p><b id="retry">スタートからやり直す</b></div>
 <div id="prompt"></div>
-<div id="hold"><i id="holdbar"></i><span>助け起こしている……</span></div>
+<div id="hold"><i id="holdbar"></i><span id="holdtxt">助け起こしている……</span></div>
 <div id="toast"></div>
 <div id="settings"></div>
 <div id="room"></div>
@@ -78,16 +78,16 @@
     <button class="back" data-to="s-menu">もどる</button>
   </div>
   <p id="hint2"></p>
-  <div id="ver">v1222-0336</div>
+  <div id="ver">v1222-0404</div>
 </div>
 <div class="zone" id="zl"></div><div class="zone" id="zr"></div>
 <div id="stick"><div id="knob"></div></div>
 <div id="gear" title="設定（キー配置）">⚙</div>
-<div id="fl" class="tb">🔦</div><div id="mp" class="tb">地図</div><div id="dv" title="開発者モード（P）">🛠</div>
+<div id="fl" class="tb">🔦</div><div id="mp" class="tb">地図</div><div id="tl" class="tb">🎒</div><div id="dv" title="開発者モード（P）">🛠</div>
 <div id="dUp" class="fb">↑</div><div id="dDn" class="fb">↓</div><div id="devinfo"></div><div id="act">調べる</div>
 <div id="win"><h2>脱出した</h2><p>外の空気が、つめたい。</p><p id="wintime"></p><b id="again">もう一度</b></div>
 <div id="paused"><p>止めています</p><b id="pause">クリックで再開</b><b id="pause-set">設定（キー配置）</b></div>
 <script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/main.js?v=1222-0336"></script>
+<script type="module" src="js/main.js?v=1222-0404"></script>
 </body>
 </html>
