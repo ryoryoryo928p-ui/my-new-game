@@ -36,11 +36,10 @@ export function hostRoom() {
       peer.on('open', () => {
         const net = wrap(peer);
         Object.assign(net, { id: 'h', code, role: 'host' });
-        let n = 0;
         peer.on('connection', (conn) => {
           conn.on('open', () => {
             if (net.conns.size >= MAX_PLAYERS - 1) { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 300); return; }
-            const id = 'g' + (++n);
+            const id = ['g1', 'g2', 'g3'].find((x) => !net.conns.has(x));   // あいている番号（服の色）を使う
             conn._pid = id; net.conns.set(id, conn);
             net.emit('join', id, conn);
           });
@@ -79,7 +78,7 @@ export function joinRoom(code) {
       conn.on('data', (m) => {
         if (!done) {
           if (m.t === 'full') { fail('full'); return; }
-          if (m.t === 'welcome') { done = true; clearTimeout(timer); net.id = m.id; resolve({ net, welcome: m }); }
+          if (m.t === 'welcome' || m.t === 'lobby') { done = true; clearTimeout(timer); net.id = m.id; resolve({ net, first: m }); }
           return;
         }
         net.emit('msg', m);

@@ -46,11 +46,30 @@
     <p class="msg" id="j-msg"></p>
     <button class="back" data-to="s-multi">もどる</button>
   </div>
+  <div class="scr" id="s-lobby">
+    <p class="head">ロビー</p>
+    <div class="lb-code">部屋コード <b id="lb-code">----</b> <button id="lb-copy">コピー</button></div>
+    <div class="lb-body">
+      <div class="lb-col">
+        <p class="sub">メンバー <span id="lb-count"></span></p>
+        <ul id="lb-players"></ul>
+      </div>
+      <div class="lb-col">
+        <p class="sub">ステージ <span class="guest-only" id="lb-stage"></span></p>
+        <div id="lb-stages" class="host-only"></div>
+        <p class="guest-only wait">始まるのを待っている……</p>
+      </div>
+    </div>
+    <nav class="menu row">
+      <button id="lb-start" class="host-only">ゲーム開始</button>
+      <button id="lb-leave">抜ける</button>
+    </nav>
+    <p class="msg" id="lb-msg"></p>
+  </div>
   <div class="scr" id="s-stage">
     <p class="head">ステージ</p>
     <div id="stagelist"></div>
-    <button class="back" id="st-back">もどる</button>
-    <p class="msg" id="st-msg"></p>
+    <button class="back" data-to="s-menu">もどる</button>
   </div>
   <p id="hint2"></p>
 </div>

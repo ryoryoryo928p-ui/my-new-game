@@ -352,10 +352,10 @@ async function boot(saved) {
   if (isHost) {
     $('room').textContent = '部屋コード ' + net.code + '　1人';
     const count = () => { $('room').textContent = '部屋コード ' + net.code + '　' + (net.conns.size + 1) + '人'; };
-    net.on('join', (id) => {
-      net.send(id, { t: 'welcome', id, stage: stage.id, world: snapshotWorld(world) });
-      toast('仲間が入ってきた', 2); count();
-    });
+    const welcome = (id) => net.send(id, { t: 'welcome', id, stage: stage.id, world: snapshotWorld(world) });
+    net.on('join', (id) => { welcome(id); toast('仲間が入ってきた', 2); count(); });
+    for (const id of net.conns.keys()) { welcome(id); heard.set(id, performance.now()); }   // ロビーにいた仲間も、いっしょに始める
+    count();
     net.on('leave', (id) => {
       remote.delete(id);
       for (const h of world.hides) if (h.occupant === id) h.occupant = null;
