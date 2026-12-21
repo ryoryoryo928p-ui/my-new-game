@@ -64,7 +64,7 @@ export function createItems(scene, level, world, map) {
   // 調べられる物として見せる（近くの、拾われていない物）
   function interactables() {
     return world.items.filter((it) => !it.taken).map((it) => ({
-      x: it.x, z: it.z, r: 1.6, item: it,
+      x: it.x, z: it.z, r: 1.6, item: it, key: it.id,
       label: () => '拾う：' + it.name,
       act: (p) => {
         if (p.inv.length >= p.invMax) return { sound: 'locked', msg: '持ち物がいっぱいで、拾えない' };

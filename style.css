@@ -119,3 +119,14 @@ body.title #start{display:flex}
 #paused b{display:inline-block;margin-top:10px;padding:12px 36px;border:1px solid #fff6;border-radius:6px;font-weight:400;cursor:pointer;font-size:17px}
 #paused b:hover{background:#fff1}
 body.title #dv{display:none}
+#start .msg{margin:0;min-height:1.4em;color:#c9a46a;font-size:14px;line-height:1.7}
+#start .msg a{color:#f3d36b}
+#code{font:inherit;font-size:40px;width:6em;text-align:center;letter-spacing:.4em;text-indent:.4em;text-transform:uppercase;background:#0008;color:#eee;border:1px solid #fff4;border-radius:4px;padding:8px 0;outline:none}
+#code:focus{border-color:#fff9}
+#room{position:fixed;top:14px;left:50%;transform:translateX(-50%);font-size:13px;color:#cfd6e0;background:#0009;border:1px solid #fff2;border-radius:4px;padding:4px 12px;display:none;z-index:5;letter-spacing:.1em;pointer-events:none;white-space:nowrap}
+body.net #room{display:block}
+body.title #room{display:none}
+#lost{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#000d;z-index:40}
+#lost p{margin:0;letter-spacing:.2em}
+#lost b{display:inline-block;padding:12px 36px;border:1px solid #fff6;border-radius:6px;font-weight:400;cursor:pointer}
+body.lost #lost{display:flex}

@@ -136,7 +136,7 @@ export function buildLevel(scene, map, world) {
     world.doors.push(d);
     doorViews.push({ d, mesh, horiz });
     interactables.push({
-      x: x + 0.5, z: y + 0.5, door: d,
+      x: x + 0.5, z: y + 0.5, door: d, key: d.id,
       label: (p) => {
         if (!d.locked) return d.target ? '閉める' : '開ける';
         if (d.key && p.inv.some((it) => it.key === d.key)) return d.glass ? '玄関の鍵で開ける' : '鍵で開ける';
@@ -378,7 +378,7 @@ export function buildLevel(scene, map, world) {
       front: { x: hd.x + fx * 0.65, z: hd.y + fz * 0.65 } };
     hides.push(h);
     interactables.push({
-      x: h.front.x, z: h.front.z, r: 1.2, hide: h,
+      x: h.front.x, z: h.front.z, r: 1.2, hide: h, key: state.id,
       label: () => state.occupant ? 'だれかが入っている' : 'ロッカーに隠れる',
       act: (p) => state.occupant ? { sound: 'locked', msg: 'だれかが入っている' } : { hide: h },
     });

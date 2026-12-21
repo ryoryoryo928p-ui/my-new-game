@@ -21,5 +21,5 @@ export function applyWorld(w, data) {
   if (data.flags) Object.assign(w.flags, data.flags);
   if (data.nextId) w.nextId = data.nextId;
   (data.hides || []).forEach((h) => { const m = w.hides.find((x) => x.id === h.id); if (m) m.occupant = h.occupant; });
-  (data.doors || []).forEach((d) => { const m = w.doors.find((x) => x.id === d.id); if (m && !m.locked) { m.open = d.open; m.target = d.target; } });
+  (data.doors || []).forEach((d) => { const m = w.doors.find((x) => x.id === d.id); if (m) { m.locked = d.locked; m.target = d.target; if (d.open !== undefined && Math.abs(m.open - d.open) > 0.5) m.open = d.open; } });
 }
