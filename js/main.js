@@ -9,13 +9,22 @@ import { createKagebo } from './kagebo.js';
 import { createItems } from './items.js';
 import { createLife } from './life.js';
 import { createWorld, snapshotWorld, applyWorld } from './world.js';
+import { runTitle } from './title.js';
+import { STAGES } from './stages.js';
+import { createOthers } from './others.js';
 
 const $ = (id) => document.getElementById(id);
-const MAP_URL = 'data/school-1f.json';   // マップを差し替えるときはここ（あとで階ごとに切り替える）
 
 async function boot(saved) {
-  $('go').textContent = '読み込み中…';
-  const map = await (await fetch(MAP_URL)).json();
+  // タイトル画面で、ソロ／ステージを選ぶ（つづきからなら、前のステージのまま）
+  const canContinue = !!(saved && saved.x && saved.map);
+  const choice = await runTitle({ canContinue });
+  if (choice.mode !== 'continue') saved = {};
+  const net = choice.net || null;              // マルチのときだけ（host：部屋を作った人、guest：入った人）
+  const isHost = net?.role === 'host', isGuest = net?.role === 'guest';
+  const stage = choice.stage || STAGES.find(s => s.map === saved.map) || STAGES[0];
+  const MAP_URL = stage.map;
+  const map = await (choice.map || fetch(MAP_URL).then(r => r.json()));
 
   const canvas = $('view');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
@@ -56,7 +65,8 @@ async function boot(saved) {
   const mini = createMinimap(level, $('mini'));
   const P = player.P;
   // プレイヤー個人の状態（持ち物・電池）。world には入れない
-  Object.assign(P, { id: 'me', inv: [], invMax: 4, battery: 100 });
+  Object.assign(P, { id: net ? net.id : 'me', inv: [], invMax: 4, battery: 100 });
+  const others = createOthers(scene);   // ほかのプレイヤーの姿（マルチ）
   const items = createItems(scene, level, world, map);
   let startTime = 0;   // はじめて「はじめる」を押した時から数える
   const kage = createKagebo(scene, level, world);
@@ -64,15 +74,20 @@ async function boot(saved) {
   function onEvent(ev) {
     if (ev.type === 'lit') SND.hiss();
     if (ev.type === 'lurk') SND.whisper(0);
-    if (ev.type === 'touch' && ev.player === 'me') { if (life.damage(1, 'kage')) { SND.sting(); hurt(); } }
+    if (isHost) net.broadcast({ t: 'ev', ev });
+    if (ev.type === 'touch' && ev.player === P.id) { if (life.damage(1, 'kage')) { SND.sting(); hurt(); } }
   }
   // 懐中電灯など、怪異の判定に使うプレイヤーの情報（マルチでは、ほかの人の分もここに並ぶ）
   const fwdV = new THREE.Vector3();
   function playersForWorld() {
     camera.getWorldDirection(fwdV);
-    return [{ id: 'me', x: P.x, y: camera.position.y, z: P.z, fx: fwdV.x, fy: fwdV.y, fz: fwdV.z,
+    return [myState(), ...others.list().filter(Boolean)];
+  }
+  function myState() {
+    camera.getWorldDirection(fwdV);
+    return { id: P.id, x: P.x, y: camera.position.y, z: P.z, fx: fwdV.x, fy: fwdV.y, fz: fwdV.z,
       torch: torchOn && torch.intensity > 3, range: 12, angle: torch.angle,
-      hidden: !!P.hiding, hideFront: P.hiding?.front, down: P.life !== 'ok' }];
+      hidden: !!P.hiding, hideFront: P.hiding?.front, down: P.life !== 'ok' };
   }
   let shake = 0;
   function hurt() {
@@ -119,9 +134,11 @@ async function boot(saved) {
     (saved.seen || []).forEach(i => { mini.seen[i] = 1; });
     torchOn = saved.torch !== false;
   }
-  if (!world.items.length) items.placeAll();   // 鍵や電池を、毎回ちがう場所に置く
+  if (isGuest) applyWorld(world, choice.welcome.world);   // 入った人は、親の世界をもらう
+  if (!world.items.length && !isGuest) items.placeAll();
+  if (net) life.opt.rule = 'team';   // マルチでは、倒れたら仲間を待つ   // 鍵や電池を、毎回ちがう場所に置く
   let fresh = false;   // 「もう一度」を押したら、次は最初から
-  window.claude?.hot?.snapshot?.(() => fresh ? {} : ({
+  window.claude?.hot?.snapshot?.(() => (fresh || net) ? {} : ({
     inv: P.inv, battery: P.battery, hp: P.hp,
     map: MAP_URL, x: P.x, z: P.z, yaw: P.yaw, pitch: P.pitch, torch: torchOn,
     seen: [...mini.seen.keys()].filter(i => mini.seen[i]), world: snapshotWorld(world),
@@ -138,8 +155,7 @@ async function boot(saved) {
     if (player.touch) return;
     try { await canvas.requestPointerLock(); } catch { /* 固定できなくてもドラッグで見回せる */ }
   };
-  $('go').textContent = saved && saved.x ? 'つづける' : 'はじめる';
-  $('go').onclick = begin;
+  begin();
   $('pause').onclick = begin;
   document.addEventListener('pointerlockchange', () => {
     if (document.pointerLockElement !== canvas && playing && !dev.isOpen()) { playing = false; document.body.classList.add('paused'); }
@@ -150,7 +166,12 @@ async function boot(saved) {
   let focus = null;
   function interact() {
     if (!focus || won) return;
+    if (focus.player) { net && reviveFriend(focus.player); return; }
+    if (isGuest && focus.key) { net.send({ t: 'act', key: focus.key, inv: P.inv }); return; }   // 子は親に頼む
     const res = focus.act(P) || {};
+    showResult(res);
+  }
+  function showResult(res) {
     if (res.sound === 'door-open' || res.sound === 'door-close') SND.door(res.sound === 'door-open');
     else if (res.sound === 'unlock') { SND.unlock(); SND.door(true); }
     else if (res.sound === 'pickup') SND.pickup();
@@ -158,6 +179,7 @@ async function boot(saved) {
     if (res.msg) toast(res.msg);
     if (res.escape) win();
     if (res.hide) enterHide(res.hide);
+    if (res.hideKey) { const h = level.hides.find((x) => x.state.id === res.hideKey); if (h) enterHide(h); }
     drawInv();
   }
   // ---- ロッカーに隠れる ----
@@ -174,6 +196,7 @@ async function boot(saved) {
   function exitHide() {
     const h = P.hiding; if (!h) return;
     h.state.occupant = null;
+    if (isGuest) net.send({ t: 'unhide', id: h.state.id });
     P.hiding = null; P.x = h.front.x; P.z = h.front.z; P.y = P.eye;
     h.mesh.visible = true;
     torchOn = torchBeforeHide && P.battery > 0;
@@ -195,6 +218,7 @@ async function boot(saved) {
   // 脱出
   let won = false;
   function win() {
+    if (won) return;
     won = true; playing = false;
     const sec = Math.round((performance.now() - startTime) / 1000);
     $('wintime').textContent = `かかった時間　${Math.floor(sec / 60)}分${sec % 60}秒`;
@@ -293,13 +317,88 @@ async function boot(saved) {
   function findFocus() {
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
     let best = null, bestD = 9;
-    for (const it of [...level.interactables, ...items.interactables()]) {
+    for (const it of [...level.interactables, ...items.interactables(), ...friendTargets()]) {
       const dx = it.x - P.x, dz = it.z - P.z, d = Math.hypot(dx, dz);
       if (d > (it.r || 1.7)) continue;
       if ((dx * fx + dz * fz) / (d || 1) < 0.45) continue;
       if (d < bestD) { bestD = d; best = it; }
     }
     return best;
+  }
+
+  // ---- マルチ ----
+  let netPlayers = [];          // 自分以外も入った、全員の状態（親が配る）
+  const remote = new Map();     // 親：子の id → 最後に届いた状態
+  const heard = new Map();      // 親：子から最後に届いた時刻（しばらく何も来なければ、抜けたことにする）
+  let hostHeard = performance.now();
+  let sendT = 0, worldT = 0;
+  function friendTargets() {   // 倒れた仲間を「助け起こす」
+    if (!net) return [];
+    return others.list().filter((s) => s && s.down && !s.hidden).map((s) => ({ x: s.x, z: s.z, r: 1.6, player: s.id, label: () => '助け起こす', act: () => ({}) }));
+  }
+  function reviveFriend(id) {
+    if (isHost) net.send(id, { t: 'revive', by: P.id }); else net.send({ t: 'revive', target: id });
+    SND.rise(); toast('仲間を助け起こした', 1.6);
+  }
+  function hostAct(id, m) {   // 親：子から届いた「調べる」を、親の世界でおこなう
+    const it = [...level.interactables, ...items.interactables()].find((x) => x.key === m.key);
+    if (!it) return;
+    const p = { id, inv: Array.isArray(m.inv) ? m.inv.slice(0, 4) : [], invMax: 4 };
+    const res = it.act(p) || {};
+    const out = { sound: res.sound, msg: res.msg, escape: res.escape };
+    if (res.hide) { res.hide.state.occupant = id; out.hideKey = res.hide.state.id; }
+    net.send(id, { t: 'actres', res: out, inv: p.inv });
+  }
+  if (isHost) {
+    $('room').textContent = '部屋コード ' + net.code + '　1人';
+    const count = () => { $('room').textContent = '部屋コード ' + net.code + '　' + (net.conns.size + 1) + '人'; };
+    net.on('join', (id) => {
+      net.send(id, { t: 'welcome', id, stage: stage.id, world: snapshotWorld(world) });
+      toast('仲間が入ってきた', 2); count();
+    });
+    net.on('leave', (id) => {
+      remote.delete(id);
+      for (const h of world.hides) if (h.occupant === id) h.occupant = null;
+      toast('仲間が抜けた', 2); count();
+    });
+    net.on('msg', (id, m) => {
+      if (m.t === 'me') { remote.set(id, { ...m.s, id }); heard.set(id, performance.now()); }
+      else if (m.t === 'act') hostAct(id, m);
+      else if (m.t === 'bye') { heard.delete(id); net.conns.get(id)?.close(); if (net.conns.delete(id)) net.emit('leave', id); }
+      else if (m.t === 'unhide') { const h = world.hides.find((x) => x.id === m.id); if (h && h.occupant === id) h.occupant = null; }
+      else if (m.t === 'revive') { if (m.target === P.id) life.revive(id); else net.send(m.target, { t: 'revive', by: id }); }
+    });
+  }
+  if (isGuest) {
+    $('room').textContent = '部屋コード ' + net.code;
+    net.on('msg', (m) => {
+      hostHeard = performance.now();
+      if (m.t === 'world') {
+        const keep = P.hiding?.state.id;
+        applyWorld(world, m.w);
+        netPlayers = m.players;
+        if (keep) { const h = world.hides.find((x) => x.id === keep); if (h) h.occupant = P.id; }
+        $('room').textContent = '部屋コード ' + net.code + '　' + m.players.length + '人';
+      } else if (m.t === 'actres') { P.inv = m.inv; showResult(m.res); }
+      else if (m.t === 'ev') onEvent(m.ev);
+      else if (m.t === 'revive') life.revive(m.by);
+      else if (m.t === 'bye') net.emit('lost');
+    });
+    net.on('lost', () => { playing = false; document.body.classList.add('lost'); if (document.pointerLockElement) document.exitPointerLock(); });
+  }
+  if (net) addEventListener('pagehide', () => { if (isGuest) net.send({ t: 'bye' }); else net.broadcast({ t: 'bye' }); });
+  $('lostback').addEventListener('click', () => { fresh = true; location.reload(); });
+  if (net) document.body.classList.add('net');
+  function netTick(dt) {
+    sendT -= dt; worldT -= dt;
+    const now = performance.now();
+    if (isGuest && sendT <= 0) { sendT = 1 / 15; net.send({ t: 'me', s: myState() }); }
+    if (isGuest && now - hostHeard > 30000 && !document.body.classList.contains('lost')) net.emit('lost');
+    if (isHost) for (const [id, t0] of heard) if (now - t0 > 30000) { heard.delete(id); net.conns.get(id)?.close(); if (net.conns.delete(id)) net.emit('leave', id); }
+    if (isHost) {
+      netPlayers = [myState(), ...remote.values()];
+      if (worldT <= 0) { worldT = 1 / 10; net.broadcast({ t: 'world', w: snapshotWorld(world), players: netPlayers }); }
+    }
   }
 
   // ---- ループ ----
@@ -311,7 +410,10 @@ async function boot(saved) {
     if (ev === 'step') SND.step(P.running);
     level.update(dt, t, camera);
     // 世界を動かす（マルチでは親だけ）→ 見た目を合わせる（全員）
-    if (!F.monsters || playing || dev.isOpen()) kage.simulate(dt, playersForWorld(), F.monsters).forEach(onEvent);
+    if (!isGuest && (!F.monsters || playing || dev.isOpen() || isHost)) kage.simulate(dt, playersForWorld(), F.monsters).forEach(onEvent);
+    if (net) netTick(dt);
+    others.update(netPlayers, P.id, camera, dt);
+    if (world.flags.cleared && !won) win();   // だれかが玄関を開けたら、全員で脱出
     kage.sync(camera, dt);
     items.sync(camera, t, F.showItems);
     let near = 99;
@@ -359,7 +461,7 @@ async function boot(saved) {
     requestAnimationFrame(frame);
   }
   frame();
-  window.__game = { P, exitHide, kage, items, world, interact: () => interact(), drawInv, level, renderer, scene, camera, setPlaying: (v) => { playing = v; document.body.classList.toggle('title', !v); } };
+  window.__game = { P, others, net, reviveFriend, life, exitHide, kage, items, world, interact: () => interact(), drawInv, level, renderer, scene, camera, setPlaying: (v) => { playing = v; document.body.classList.toggle('title', !v); } };
 }
 
 const hot = window.claude?.hot;

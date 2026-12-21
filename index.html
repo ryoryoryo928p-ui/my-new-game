@@ -13,16 +13,45 @@
 <div id="cross"></div><div id="hurt"></div><div id="hideov"></div><div id="downov"><p id="downmsg">倒れた……</p><p id="downsub"></p><b id="retry">スタートからやり直す</b></div>
 <div id="prompt"></div>
 <div id="toast"></div>
+<div id="room"></div>
+<div id="lost"><p>部屋とのつながりが切れた</p><b id="lostback">タイトルへ</b></div>
 <div id="hint">WASD 移動 / マウス 見回し / Shift 走る / E・クリック 調べる・開ける / F 懐中電灯 / M 地図 / V 音 / P 開発者モード / Esc 止める</div>
 <div id="start">
-  <h1>廃校</h1>
-  <p class="sub">1階（試作）</p>
-  <p>夜の学校に、迷い込んだ。<br>懐中電灯だけを頼りに、1階を歩いてみよう。<br>教室、職員室、保健室、理科室……扉は引き戸。開かない部屋もある。</p>
-  <p>暗がりに、影法師がいる。懐中電灯の光を当て続けると、くずれて消える。<br><b class="goal">玄関の鍵</b>を見つけて、昇降口から外へ出よう。鍵のかかった部屋には、怪異は入ってこない。<br>掃除用具ロッカーに隠れると、怪異に見つからない。でも、入るところを見られていたら……<br>影に3回触れられると、倒れてしまう。<br>懐中電灯の電池は減っていく。電池は、あちこちに落ちている。</p>
-  <p class="note">※試作版です。鍵や電池の場所は毎回ちがいます。2階はこれから。</p>
-  <b id="go">読み込み中…</b>
-  <p class="keys pc">WASD 移動　マウス 見回し　Shift 走る<br>E・クリック 調べる／開ける／隠れる（出るのは E か Space）　F 懐中電灯　M 地図　V 音　P 開発者モード</p>
-  <p class="keys sp">左をなぞって移動（端まで倒すと走る）　右をなぞって見回し<br>「調べる」で扉を開ける・「隠れる」「出る」でロッカー　🔦 懐中電灯　「地図」で地図　🛠 開発者モード</p>
+  <div class="scr" id="s-logo">
+    <h1 class="logo">廃校</h1>
+    <p class="tap">クリック／タップ</p>
+  </div>
+  <div class="scr" id="s-menu">
+    <h1 class="logo small">廃校</h1>
+    <nav class="menu">
+      <button id="m-cont">つづきから</button>
+      <button id="m-solo">ソロ</button>
+      <button id="m-multi" class="dim">マルチ<small></small></button>
+      <button id="m-skin" class="dim">スキン<small></small></button>
+    </nav>
+  </div>
+  <div class="scr" id="s-multi">
+    <p class="head">マルチ</p>
+    <nav class="menu">
+      <button id="mu-host">部屋を作る</button>
+      <button id="mu-join">部屋に入る</button>
+    </nav>
+    <p class="msg" id="mu-msg"></p>
+    <button class="back" data-to="s-menu">もどる</button>
+  </div>
+  <div class="scr" id="s-join">
+    <p class="head">部屋コード</p>
+    <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD">
+    <nav class="menu"><button id="j-go">入る</button></nav>
+    <p class="msg" id="j-msg"></p>
+    <button class="back" data-to="s-multi">もどる</button>
+  </div>
+  <div class="scr" id="s-stage">
+    <p class="head">ステージ</p>
+    <div id="stagelist"></div>
+    <button class="back" id="st-back">もどる</button>
+    <p class="msg" id="st-msg"></p>
+  </div>
   <p id="hint2"></p>
 </div>
 <div class="zone" id="zl"></div><div class="zone" id="zr"></div>
@@ -31,6 +60,7 @@
 <div id="dUp" class="fb">↑</div><div id="dDn" class="fb">↓</div><div id="devinfo"></div><div id="act">調べる</div>
 <div id="win"><h2>脱出した</h2><p>外の空気が、つめたい。</p><p id="wintime"></p><b id="again">もう一度</b></div>
 <div id="paused"><p>止めています</p><b id="pause">クリックで再開</b></div>
+<script src="vendor/peerjs.min.js"></script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
