@@ -1,6 +1,7 @@
 // ほかのプレイヤーの姿（マルチ）。ドット絵の人、頭の上のしるし、手の懐中電灯（光の筋と、遠くからも見える光の玉）。
 import * as THREE from '../vendor/three.module.js';
 import { toTex } from './tex.js';
+import { toolSprite } from './hands.js';
 
 export const PLAYER_COLORS = { h: '#b0413e', g1: '#3e6cb0', g2: '#4f9a52', g3: '#c9a23a' };
 export const PLAYER_NAMES = { h: '部屋主', g1: 'なかま1', g2: 'なかま2', g3: 'なかま3' };
@@ -8,7 +9,7 @@ const colorOf = (id) => PLAYER_COLORS[id] || '#888';
 const H = 1.7;   // 人の背の高さ（目の高さ 1.55 に合わせる）
 
 // 16×32 の人のドット絵。前向き（顔が見える）と後ろ向き（髪だけ）。服の色は人ごとに変える
-function personCanvas(shirt, back, down) {
+function personCanvas(shirt, back, down, tool) {
   const c = document.createElement('canvas'); c.width = 16; c.height = 32;
   const g = c.getContext('2d');
   const px = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
@@ -23,6 +24,7 @@ function personCanvas(shirt, back, down) {
   px(2, 10, 2, 8, shirt); px(12, 10, 2, 8, shirt);      // 腕
   px(2, 18, 2, 2, '#d9b38f'); px(12, 18, 2, 2, '#d9b38f');
   px(13, 16, 3, 3, '#555'); px(15, 16, 1, 3, '#ffe9a8');   // 手の懐中電灯
+  if (tool) { const ts = toolSprite(tool); if (ts) g.drawImage(ts, 0, 0, ts.width, ts.height, -1, 12, Math.min(8, ts.width * 0.62), Math.min(9, ts.height * 0.62)); }   // もう片方の手の道具
   px(4, 19, 8, 9, '#2a2d35');                           // ズボン
   px(7, 21, 2, 7, '#1a1c22');
   px(4, 28, 3, 3, '#111'); px(9, 28, 3, 3, '#111');
@@ -67,6 +69,10 @@ function coneGeometry() {
   return g;
 }
 
+const personTex = (color, tool) => ({
+  front: toTex(personCanvas(color, false, false, tool)), back: toTex(personCanvas(color, true, false, tool)),
+  dfront: toTex(personCanvas(color, false, true, tool)), dback: toTex(personCanvas(color, true, true, tool)),
+});
 export function createOthers(scene) {
   const views = new Map();   // id → 見た目
   const coneGeo = coneGeometry();
@@ -76,8 +82,7 @@ export function createOthers(scene) {
   function make(id) {
     const color = colorOf(id);
     const tex = {
-      front: toTex(personCanvas(color, false, false)), back: toTex(personCanvas(color, true, false)),
-      dfront: toTex(personCanvas(color, false, true)), dback: toTex(personCanvas(color, true, true)),
+      ...personTex(color, null),
       tag: toTex(tagCanvas(color, PLAYER_NAMES[id] || id, false)), tagDown: toTex(tagCanvas(color, '倒れた！', true)),
     };
     const mat = new THREE.MeshLambertMaterial({ map: tex.front, alphaTest: 0.5, side: THREE.DoubleSide });
@@ -94,7 +99,7 @@ export function createOthers(scene) {
     cone.renderOrder = 4; scene.add(cone);
     const lamp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, fog: false, transparent: true, depthWrite: false }));
     lamp.renderOrder = 6; scene.add(lamp);
-    return { id, g, mesh, tag, torch, tgt, cone, lamp, tex, x: 0, y: 1.55, z: 0, s: null };
+    return { id, g, mesh, tag, torch, tgt, cone, lamp, tex, color, toolKey: '', x: 0, y: 1.55, z: 0, s: null };
   }
   function dispose(v) {
     scene.remove(v.g, v.torch, v.tgt, v.cone, v.lamp);
@@ -117,6 +122,11 @@ export function createOthers(scene) {
       const s = v.s;
       const k = Math.min(1, dt * 12);
       v.x += (s.x - v.x) * k; v.z += (s.z - v.z) * k; v.y += (s.y - v.y) * k;
+      if ((s.tool || '') !== v.toolKey) {   // 持っている道具が変わったら、絵を描きなおす
+        v.toolKey = s.tool || '';
+        for (const k of ['front', 'back', 'dfront', 'dback']) v.tex[k].dispose();
+        Object.assign(v.tex, personTex(v.color, v.toolKey || null));
+      }
       const hidden = !!s.hidden;
       v.g.visible = !hidden;                              // ロッカーの中なら見えない
       v.g.position.set(v.x, 0, v.z);

@@ -12,6 +12,7 @@ export const ACTIONS = [
   { id: 'use', group: '操作', label: '調べる・開ける・隠れる（助け起こすは長押し）', def: ['KeyE', ''] },
   { id: 'exit', group: '操作', label: 'ロッカーから出る', def: ['Space', ''] },
   { id: 'tool', group: '操作', label: '箱でもらった道具を使う（右クリックでも使える）', def: ['KeyQ', ''] },
+  { id: 'give', group: '操作', label: '近くの仲間に電池をわたす（マルチ）', def: ['KeyG', ''] },
   { id: 'torch', group: '操作', label: '懐中電灯のオン／オフ', def: ['KeyF', ''] },
   { id: 'map', group: '操作', label: '地図（小 → 大 → 消す）', def: ['KeyM', ''] },
   { id: 'mute', group: '操作', label: '音のオン／オフ', def: ['KeyV', ''] },

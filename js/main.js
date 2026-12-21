@@ -9,12 +9,13 @@ import { createKagebo } from './kagebo.js';
 import { createItems } from './items.js';
 import { createBoxes } from './boxes.js';
 import { createHanako } from './hanako.js';
+import { createHands } from './hands.js';
 import { TOOLS, TUNE, newBox } from './tools.js';
 import { createLife } from './life.js';
 import { createWorld, snapshotWorld, applyWorld } from './world.js';
 import { runTitle } from './title.js';
 import { STAGES } from './stages.js';
-import { createOthers, PLAYER_COLORS } from './others.js';
+import { createOthers, PLAYER_COLORS, PLAYER_NAMES } from './others.js';
 import * as KB from './keys.js';
 import { openSettings, settingsOpen } from './settings.js';
 
@@ -79,6 +80,7 @@ async function boot(saved) {
   const items = createItems(scene, level, world, map);
   const boxes = createBoxes(scene, level, world, map);
   const hanako = createHanako(scene, level, world);
+  const hands = createHands($('hands'));
   let startTime = 0;   // はじめて「はじめる」を押した時から数える
   const kage = createKagebo(scene, level, world);
   // 怪異から届く出来事（マルチでは、親から全員に届く）
@@ -107,7 +109,7 @@ async function boot(saved) {
     camera.getWorldDirection(fwdV);
     return { id: P.id, x: P.x, y: camera.position.y, z: P.z, fx: fwdV.x, fy: fwdV.y, fz: fwdV.z,
       torch: torchOn && torch.intensity > 3, range: 12, angle: torch.angle,
-      hidden: !!P.hiding, hideFront: P.hiding?.front, down: P.life !== 'ok', hp: P.hp, curse: !!P.curse };
+      hidden: !!P.hiding, hideFront: P.hiding?.front, down: P.life !== 'ok', hp: P.hp, curse: !!P.curse, tool: P.box?.type || null };
   }
   let shake = 0;
   function hurt() {
@@ -364,6 +366,7 @@ async function boot(saved) {
     if (P.hiding && (KB.is(e.code, 'use') || KB.is(e.code, 'exit'))) { exitHide(); return; }
     if (KB.is(e.code, 'use') && !e.repeat) startUse();
     if (KB.is(e.code, 'tool') && !e.repeat) useTool();
+    if (KB.is(e.code, 'give') && !e.repeat) giveBattery();
     if (KB.is(e.code, 'torch') && !e.repeat) toggleTorch();
     if (KB.is(e.code, 'map') && !e.repeat) cycleMap();
     if (KB.is(e.code, 'mute') && !e.repeat) { const m = SND.toggleMute(); toast(m ? '音：OFF' : '音：ON', 1); }
@@ -379,6 +382,7 @@ async function boot(saved) {
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('mousedown', (e) => { if (e.button === 2 && playing && document.pointerLockElement === canvas) useTool(); });
   $('tl').addEventListener('pointerdown', (e) => { e.stopPropagation(); useTool(); });
+  $('gv').addEventListener('pointerdown', (e) => { e.stopPropagation(); giveBattery(); });
   canvas.addEventListener('click', () => {
     if (P.life === 'down' && $('retry').style.display !== 'none') { life.respawn(); return; }
     if (playing && document.pointerLockElement === canvas && P.life === 'ok') { if (KB.options.clickTorch) toggleTorch(); else if (P.hiding) exitHide(); else interact(); } });
@@ -424,6 +428,32 @@ async function boot(saved) {
     SND.rise(); toast('仲間を助け起こした', 1.6);
   }
 
+
+  // ---- 電池をわたす（マルチ）----
+  function sendTo(id, msg) {
+    if (id === P.id) { routeGive(msg); return; }
+    if (isHost) net.send(id, msg); else net.send({ t: 'fwd', to: id, m: msg });
+  }
+  function routeGive(m) {
+    if (m.t === 'give') {
+      if (P.inv.length >= P.invMax) { sendTo(m.from, { t: 'giveres', ok: false, item: m.item, from: P.id }); toast('持ち物がいっぱいで、受け取れなかった', 2); return; }
+      P.inv.push(m.item); drawInv(); SND.pickup(); toast(`${PLAYER_NAMES[m.from] || '仲間'}から「${m.item.name}」をもらった`, 2.4);
+      sendTo(m.from, { t: 'giveres', ok: true, from: P.id });
+    } else if (m.t === 'giveres') {
+      if (m.ok) toast('わたした', 1.4); else { P.inv.push(m.item); drawInv(); toast('相手の持ち物がいっぱいで、わたせなかった', 2.2); }
+    }
+  }
+  function giveBattery() {
+    if (!net) { toast('仲間がいないので、わたせない', 1.4); return; }
+    if (!playing || P.life !== 'ok' || P.hiding) return;
+    const f = others.list().filter((q) => q && !q.hidden && Math.hypot(q.x - P.x, q.z - P.z) < 2.4).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0];
+    if (!f) { toast('近くに、わたせる仲間がいない', 1.6); return; }
+    const i = P.inv.findIndex((it) => it.type === 'battery');
+    if (i < 0) { toast('わたせる電池がない', 1.4); return; }
+    const item = P.inv.splice(i, 1)[0]; drawInv();
+    sendTo(f.id, { t: 'give', item, from: P.id });
+    toast(`${PLAYER_NAMES[f.id] || '仲間'}に電池をわたした`, 1.6);
+  }
   // ---- 箱でもらった道具 ----
   const toolHud = () => {
     const el = $('tool'), b = P.box;
@@ -519,6 +549,7 @@ async function boot(saved) {
     if (out.healId === P.id) { life.heal(life.MAX); drawHp(); }
     if (out.curse) P.curse = true;
     if (out.sound) SND[out.sound]?.();
+    hands.swing();
     if (out.msg) toast(out.msg, 2.6);
     toolHud();
   }
@@ -547,6 +578,7 @@ async function boot(saved) {
     net.on('msg', (id, m) => {
       if (m.t === 'me') { remote.set(id, { ...m.s, id }); heard.set(id, performance.now()); }
       else if (m.t === 'act') hostAct(id, m);
+      else if (m.t === 'fwd') { if (m.to === P.id) routeGive(m.m); else net.send(m.to, m.m); }
       else if (m.t === 'tool') { if (m.box && TOOLS[m.box.type] && m.req) { const out = resolveTool(id, m.box, m.req); dispatchTarget(id, out); net.send(id, { t: 'toolres', res: out }); } }
       else if (m.t === 'bye') { heard.delete(id); net.conns.get(id)?.close(); if (net.conns.delete(id)) net.emit('leave', id); }
       else if (m.t === 'unhide') { const h = world.hides.find((x) => x.id === m.id); if (h && h.occupant === id) h.occupant = null; }
@@ -565,6 +597,7 @@ async function boot(saved) {
         $('room').textContent = '部屋コード ' + net.code + '　' + m.players.length + '人';
       } else if (m.t === 'actres') { P.inv = m.inv; P.box = m.box || null; showResult(m.res); toolHud(); }
       else if (m.t === 'toolres') applyToolRes(m.res);
+      else if (m.t === 'give' || m.t === 'giveres') routeGive(m);
       else if (m.t === 'heal') { life.heal(life.MAX); drawHp(); SND.heal(); toast('仲間の医療箱で、ハートが回復した', 2); }
       else if (m.t === 'ev') onEvent(m.ev);
       else if (m.t === 'revive') life.revive(m.by);
@@ -610,6 +643,7 @@ async function boot(saved) {
     hanako.sync(camera, t);
     boxes.sync(camera, t, dt, F.showItems);
     toolHud();
+    hands.update(dt, t, { show: playing && P.life === 'ok' && !P.hiding, torchLit: torchOn && torch.intensity > 3, low: P.battery < 20, moving: P.moving, running: P.running, tool: P.box?.type });
     items.sync(camera, t, F.showItems);
     let near = 99;
     for (const e of world.enemies) if (!e.dying) near = Math.min(near, Math.hypot(e.x - P.x, e.z - P.z));
