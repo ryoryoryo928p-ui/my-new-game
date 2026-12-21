@@ -5,7 +5,7 @@ export function createPlayer(level, camera, canvas) {
     x: level.start.x, z: level.start.z, yaw: Math.PI / 2, pitch: 0,
     r: 0.25, eye: 1.55, bob: 0, moving: 0, running: false, stepDist: 0,
     // 開発者モード用：noclip＝壁抜け、fly＝空を飛ぶ（y＝目の高さ）、speed＝速さの倍率、up/down＝スマホの上下ボタン
-    noclip: false, fly: false, y: 1.55, speed: 1, up: false, down: false,
+    hiding: null, noclip: false, fly: false, y: 1.55, speed: 1, up: false, down: false,
   };
   const keys = new Set();
   let dragging = false, lastX = 0, lastY = 0;
@@ -65,6 +65,18 @@ export function createPlayer(level, camera, canvas) {
   }
 
   function update(dt, active) {
+    // ロッカーの中：動けない。すき間から見える範囲だけ見回せる
+    if (P.hiding) {
+      const h = P.hiding;
+      let dy = P.yaw - h.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      P.yaw = h.yaw + Math.max(-0.55, Math.min(0.55, dy));
+      P.pitch = Math.max(-0.35, Math.min(0.25, P.pitch));
+      P.x = h.x + h.fx * 0.05; P.z = h.z + h.fz * 0.05; P.y = 1.5;
+      camera.position.set(P.x, 1.5 + Math.sin(performance.now() / 900) * 0.006, P.z);   // 息づかいで少しだけ揺れる
+      camera.rotation.set(P.pitch, P.yaw, 0, 'YXZ');
+      P.moving = 0;
+      return null;
+    }
     let f = 0, s = 0;
     if (active) {
       if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;

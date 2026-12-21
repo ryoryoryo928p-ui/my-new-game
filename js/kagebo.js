@@ -30,7 +30,7 @@ function tex(c) {
 
 export function createKagebo(scene, level, world, hooks) {
   const views = new Map();   // id → 見た目（Three.js の物と、くずすための絵）
-  const opt = { count: 3, frozen: false };
+  const opt = { count: 3, frozen: false, seeHidden: false };
   const mine = () => world.enemies.filter((e) => e.kind === 'kage');
 
   function hitsFurniture(x, z, r) {
@@ -127,10 +127,28 @@ export function createKagebo(scene, level, world, hooks) {
       e.wasLit = false;
       e.burn = Math.max(0, e.burn - dt * 0.3);
 
-      // いちばん近いプレイヤーを狙う
+      // いちばん近い、隠れていないプレイヤーを狙う
       let tgt = null, dist = 1e9;
-      for (const p of players) { const d = Math.hypot(p.x - e.x, p.z - e.z); if (d < dist) { dist = d; tgt = p; } }
-      if (!tgt) continue;
+      for (const p of players) {
+        if (p.hidden && !opt.seeHidden) continue;
+        const d = Math.hypot(p.x - e.x, p.z - e.z); if (d < dist) { dist = d; tgt = p; }
+      }
+      // 追っていた相手が隠れたら：近くで見ていた影は、隠れ場所の前でしばらく待ちぶせる
+      if (!e.lurk && e.aware && (!tgt || dist > 8)) {
+        const hid = players.find((p) => p.hidden && Math.hypot(p.x - e.x, p.z - e.z) < 7);
+        if (hid) { e.lurk = { x: hid.hideFront.x, z: hid.hideFront.z, t: 5 + Math.random() * 4 }; e.aware = false; events.push({ type: 'lurk', id: e.id }); }
+      }
+      if (e.lurk) {
+        const lx = e.lurk.x - e.x, lz = e.lurk.z - e.z, ld = Math.hypot(lx, lz);
+        if (ld > 0.4 && !opt.frozen) {
+          const nx = e.x + lx / ld * def.speed * 0.7 * dt, nz = e.z + lz / ld * def.speed * 0.7 * dt;
+          if (!blockedAt(nx, e.z, 0.28, e)) e.x = nx;
+          if (!blockedAt(e.x, nz, 0.28, e)) e.z = nz;
+        } else e.lurk.t -= dt;
+        if (e.lurk.t < 0 || (tgt && dist < 6)) e.lurk = null;
+        else continue;
+      }
+      if (!tgt) { e.aware = false; tgt = { x: e.x, z: e.z }; dist = 99; }
       const sees = dist < 14 && canSee(e.x, e.z, tgt.x, tgt.z);
       if (sees || dist < 4) e.aware = true; else if (dist > 20) e.aware = false;
 
@@ -148,7 +166,7 @@ export function createKagebo(scene, level, world, hooks) {
         if (!blockedAt(e.x, nz, 0.28, e)) e.z = nz; else e.wt = 0;
         if (e.openedDoor) { events.push({ type: 'door', id: e.openedDoor }); e.openedDoor = null; }
       }
-      if (dist < 0.6) { e.dying = 0.2; e.touched = true; events.push({ type: 'touch', id: e.id, player: tgt.id }); }
+      if (dist < 0.6 && tgt.id) { e.dying = 0.2; e.touched = true; events.push({ type: 'touch', id: e.id, player: tgt.id }); }
     }
     return events;
   }

@@ -162,3 +162,14 @@ export const deskTop = () => canvas(16, 16, (g, r) => {
   speckle(g, r, 0, 0, 16, 16, '#a07a4a', 0.2, 60);
   g.fillStyle = 'rgba(40,30,20,.5)'; g.fillRect(3, 6, 5, 1); // 彫った傷
 }, 11);
+
+// 掃除用具ロッカーの扉（0.6m×1.85m に 16×48）
+export const lockerCanvas = () => canvas(16, 48, (g, r) => {
+  speckle(g, r, 0, 0, 16, 48, '#7d8a92', 0.2, 120);
+  g.fillStyle = '#56626a'; g.fillRect(0, 0, 16, 1); g.fillRect(0, 47, 16, 1); g.fillRect(0, 0, 1, 48); g.fillRect(15, 0, 1, 48);
+  g.fillStyle = '#1a1e22';
+  for (let i = 0; i < 4; i++) g.fillRect(4, 4 + i * 2, 8, 1);       // 上の通気口
+  for (let i = 0; i < 4; i++) g.fillRect(4, 38 + i * 2, 8, 1);      // 下の通気口
+  g.fillStyle = '#c8c8c0'; g.fillRect(12, 22, 1, 5);                 // 取っ手
+  g.fillStyle = 'rgba(90,50,20,.5)'; for (let i = 0; i < 8; i++) g.fillRect(Math.floor(r() * 15), Math.floor(r() * 47), 1, 2); // さび
+}, 13);

@@ -14,7 +14,7 @@ export function createMinimap(level, cv) {
     }
   }
 
-  function draw(P) {
+  function draw(P, extra) {
     const room = level.roomAt(P.x, P.z);
     reveal(P.x, P.z, 3.2);
     if (room && room.type !== 'stairs') for (let y = room.y - 1; y <= room.y + room.h; y++) for (let x = room.x - 1; x <= room.x + room.w; x++) if (x >= 0 && y >= 0 && x < W && y < H) seen[y * W + x] = 1;
@@ -25,6 +25,8 @@ export function createMinimap(level, cv) {
       g.fillStyle = c === '#' ? '#4a4d55' : c === 'W' ? '#3a5a8a' : c === 'D' ? '#b08850' : c === 'L' ? '#a04040' : c === 'E' ? '#40a070' : c === 'S' ? '#777' : '#1d2026';
       g.fillRect(x * S, y * S, S, S);
     }
+    // 開発者モード：ロッカーの場所
+    if (extra?.hides) { g.fillStyle = '#7fd0ff'; for (const h of level.hides) g.fillRect(h.x * S - 2, h.z * S - 2, 4, 4); }
     // 自分（向きつき）
     g.save();
     g.translate(P.x * S, P.z * S); g.rotate(-P.yaw);

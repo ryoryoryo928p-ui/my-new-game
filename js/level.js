@@ -356,6 +356,34 @@ export function buildLevel(scene, map, world) {
     scene.add(pl);
   }
 
+  // ---------- 隠れ場所（掃除用具ロッカー） ----------
+  // だれが入っているかは world.hides（全員で共有）。見た目と位置は hides。
+  const FACE = { w: [-1, 0, Math.PI / 2], e: [1, 0, -Math.PI / 2], n: [0, -1, 0], s: [0, 1, Math.PI] };
+  const lockerSide = lam({ color: 0x6d7880 });
+  const lockerFront = lam({ map: T.toTex(T.lockerCanvas()) });
+  const hides = [];
+  (map.hides || []).forEach((hd, i) => {
+    const [fx, fz, yaw] = FACE[hd.face] || FACE.s;
+    const mats = [lockerSide, lockerSide, lockerSide, lockerSide, lockerFront, lockerSide];   // +z の面が扉
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.85, 0.5), mats);
+    mesh.position.set(hd.x, 0.925, hd.y);
+    mesh.rotation.y = Math.atan2(fx, fz);
+    scene.add(mesh);
+    const horizontalDepth = fx !== 0;
+    solid(hd.x - (horizontalDepth ? 0.25 : 0.3), hd.y - (horizontalDepth ? 0.3 : 0.25), hd.x + (horizontalDepth ? 0.25 : 0.3), hd.y + (horizontalDepth ? 0.3 : 0.25));
+    const state = { id: 'hide' + i, occupant: null };
+    world.hides = world.hides || [];
+    world.hides.push(state);
+    const h = { state, mesh, kind: hd.kind, x: hd.x, z: hd.y, yaw, fx, fz,
+      front: { x: hd.x + fx * 0.65, z: hd.y + fz * 0.65 } };
+    hides.push(h);
+    interactables.push({
+      x: h.front.x, z: h.front.z, r: 1.2, hide: h,
+      label: () => state.occupant ? 'だれかが入っている' : 'ロッカーに隠れる',
+      act: (p) => state.occupant ? { sound: 'locked', msg: 'だれかが入っている' } : { hide: h },
+    });
+  });
+
   // ---------- 小物のドット絵（縦に立つものはいつもこちらを向く） ----------
   const billboards = [];
   for (const p of map.props || []) {
@@ -421,5 +449,5 @@ export function buildLevel(scene, map, world) {
     for (const b of billboards) b.rotation.y = Math.atan2(camera.position.x - b.position.x, camera.position.z - b.position.z);
   }
 
-  return { W, H, at, roomAt, blocked, enemyBlocked, doorAtCell, aabbs, interactables, doors, lamps, start, update, map };
+  return { W, H, at, roomAt, blocked, enemyBlocked, doorAtCell, aabbs, interactables, hides, doors, lamps, start, update, map };
 }

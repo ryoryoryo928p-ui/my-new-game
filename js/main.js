@@ -44,6 +44,7 @@ async function boot(saved) {
   camera.add(glow);
   let torchOn = true, torchFlick = 0;
   function toggleTorch() {
+    if (P.hiding) { toast('ロッカーの中では、光がもれてしまう', 1.4); return; }
     if (!torchOn && P.battery <= 0 && !useBattery()) { toast('電池が切れている', 1.2); return; }
     torchOn = !torchOn; SND.click();
   }
@@ -61,6 +62,7 @@ async function boot(saved) {
   // 怪異から届く出来事（マルチでは、親から全員に届く）
   function onEvent(ev) {
     if (ev.type === 'lit') SND.hiss();
+    if (ev.type === 'lurk') SND.whisper(0);
     if (ev.type === 'touch' && ev.player === 'me') { SND.sting(); hurt(); }
   }
   // 懐中電灯など、怪異の判定に使うプレイヤーの情報（マルチでは、ほかの人の分もここに並ぶ）
@@ -68,7 +70,8 @@ async function boot(saved) {
   function playersForWorld() {
     camera.getWorldDirection(fwdV);
     return [{ id: 'me', x: P.x, y: camera.position.y, z: P.z, fx: fwdV.x, fy: fwdV.y, fz: fwdV.z,
-      torch: torchOn && torch.intensity > 3, range: 12, angle: torch.angle }];
+      torch: torchOn && torch.intensity > 3, range: 12, angle: torch.angle,
+      hidden: !!P.hiding, hideFront: P.hiding?.front }];
   }
   let shake = 0;
   function hurt() {
@@ -125,7 +128,28 @@ async function boot(saved) {
     else if (res.sound === 'locked') SND.locked();
     if (res.msg) toast(res.msg);
     if (res.escape) win();
+    if (res.hide) enterHide(res.hide);
     drawInv();
+  }
+  // ---- ロッカーに隠れる ----
+  let torchBeforeHide = true;
+  function enterHide(h) {
+    h.state.occupant = P.id;
+    P.hiding = h; P.yaw = h.yaw; P.pitch = 0;
+    torchBeforeHide = torchOn; torchOn = false;   // 光がもれないように消す
+    h.mesh.visible = false;                         // 自分の入ったロッカーは、内側から見えないように
+    document.body.classList.add('hiding');
+    SND.door(false);
+    toast(player.touch ? '隠れた。「出る」で外へ' : '隠れた。E か Space で外へ', 2);
+  }
+  function exitHide() {
+    const h = P.hiding; if (!h) return;
+    h.state.occupant = null;
+    P.hiding = null; P.x = h.front.x; P.z = h.front.z; P.y = P.eye;
+    h.mesh.visible = true;
+    torchOn = torchBeforeHide && P.battery > 0;
+    document.body.classList.remove('hiding');
+    SND.door(true);
   }
   // 持ち物と電池の表示
   function drawInv() {
@@ -173,6 +197,13 @@ async function boot(saved) {
   dev.cycle(K, '影法師の数', ['0', '1', '3', '5', '8'], () => String(kage.opt.count), (v) => kage.setCount(+v));
   dev.toggle(K, '影法師を止める', () => kage.opt.frozen, (v) => { kage.opt.frozen = v; });
   dev.action(K, '影法師をぜんぶ消す', () => kage.clear());
+  dev.toggle(K, '隠れていても見つかる', () => kage.opt.seeHidden, (v) => { kage.opt.seeHidden = v; }, '隠れる仕組みの確認用');
+  dev.action(WP, 'いちばん近いロッカー', () => {
+    let best = null, bd = 1e9;
+    for (const h of level.hides) { const d = Math.hypot(h.front.x - P.x, h.front.z - P.z); if (d < bd && !h.state.occupant) { bd = d; best = h; } }
+    if (best) { if (P.hiding) exitHide(); Object.assign(P, { x: best.front.x, z: best.front.z, yaw: Math.atan2(best.fx, best.fz) }); }
+  });
+  dev.toggle(V, 'ロッカーの場所を地図に出す', () => F.showHides, (v) => { F.showHides = v; });
   dev.cycle(E, '廊下の蛍光灯', ['ちらつく', '点けっぱなし', '消す'], () => ({ on: '点けっぱなし', off: '消す' })[level.lamps[0]?.force] || 'ちらつく',
     (v) => level.lamps.forEach(L => { L.force = v === '点けっぱなし' ? 'on' : v === '消す' ? 'off' : null; }));
   dev.action(E, '遠くの物音を鳴らす', () => { SND.initSound(); SND.distant(); });
@@ -208,6 +239,7 @@ async function boot(saved) {
   addEventListener('keydown', (e) => {
     if (e.code === 'KeyP' && (playing || dev.isOpen())) { dev.setOpen(!dev.isOpen()); return; }
     if (!playing) return;
+    if (P.hiding && (e.code === 'KeyE' || e.code === 'Space')) { exitHide(); return; }
     if (e.code === 'KeyE') interact();
     if (e.code === 'KeyF') toggleTorch();
     if (e.code === 'KeyM') $('hud').classList.toggle('hide');
@@ -215,9 +247,9 @@ async function boot(saved) {
   });
   // スマホのボタン
   $('fl').addEventListener('pointerdown', (e) => { e.stopPropagation(); toggleTorch(); });
-  $('act').addEventListener('pointerdown', (e) => { e.stopPropagation(); interact(); });
+  $('act').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (P.hiding) exitHide(); else interact(); });
   $('mp').addEventListener('pointerdown', (e) => { e.stopPropagation(); $('hud').classList.toggle('hide'); });
-  canvas.addEventListener('click', () => { if (playing && document.pointerLockElement === canvas) interact(); });
+  canvas.addEventListener('click', () => { if (playing && document.pointerLockElement === canvas) { if (P.hiding) exitHide(); else interact(); } });
 
   function findFocus() {
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
@@ -269,12 +301,13 @@ async function boot(saved) {
     $('bat').classList.toggle('low', P.battery < 20);
 
     if (playing) {
-      focus = findFocus();
+      focus = P.hiding ? null : findFocus();
       const lb = focus ? focus.label(P) : '';
       $('prompt').textContent = focus ? (player.touch ? lb : `E / クリック：${lb}`) : '';
       $('act').classList.toggle('on', !!focus);
-      if (focus) $('act').textContent = lb.startsWith('拾う') ? '拾う' : lb.length > 4 ? '調べる' : lb;
-      const room = mini.draw(P);
+      if (focus) $('act').textContent = lb.startsWith('拾う') ? '拾う' : lb.startsWith('ロッカー') ? '隠れる' : lb.length > 4 ? '調べる' : lb;
+      if (P.hiding) { $('act').textContent = '出る'; $('act').classList.add('on'); $('prompt').textContent = player.touch ? '' : 'E / Space / クリック：出る'; }
+      const room = mini.draw(P, { hides: F.showHides });
       const name = room ? room.name : '廊下';
       if (name !== lastRoom) { lastRoom = name; $('where').textContent = name; if (room && room.type !== 'stairs') toast(name, 1.6); }
       distantT -= dt;
@@ -286,7 +319,7 @@ async function boot(saved) {
     requestAnimationFrame(frame);
   }
   frame();
-  window.__game = { P, kage, items, world, interact: () => interact(), drawInv, level, renderer, scene, camera, setPlaying: (v) => { playing = v; document.body.classList.toggle('title', !v); } };
+  window.__game = { P, exitHide, kage, items, world, interact: () => interact(), drawInv, level, renderer, scene, camera, setPlaying: (v) => { playing = v; document.body.classList.toggle('title', !v); } };
 }
 
 const hot = window.claude?.hot;

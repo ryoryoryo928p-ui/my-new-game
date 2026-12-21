@@ -6,7 +6,8 @@ export function createWorld() {
   return {
     doors: [],      // { id, x, y, locked, glass, open, target }
     enemies: [],    // { id, kind, variant, x, z, ... }（怪異ごとの動きの状態）
-    items: [],      // これから：拾える物
+    items: [],      // 拾える物 { id, type, key, name, x, z, taken, holder }
+    hides: [],      // 隠れ場所 { id, occupant }（だれが入っているか）
     flags: { cleared: false },   // これから：脱出できたか など
     respawn: [],    // 消えた怪異がまた出るまでの残り時間
     nextId: 1,
@@ -19,5 +20,6 @@ export function applyWorld(w, data) {
   for (const k of ['enemies', 'items', 'respawn']) if (Array.isArray(data[k])) w[k] = data[k];
   if (data.flags) Object.assign(w.flags, data.flags);
   if (data.nextId) w.nextId = data.nextId;
+  (data.hides || []).forEach((h) => { const m = w.hides.find((x) => x.id === h.id); if (m) m.occupant = h.occupant; });
   (data.doors || []).forEach((d) => { const m = w.doors.find((x) => x.id === d.id); if (m && !m.locked) { m.open = d.open; m.target = d.target; } });
 }
