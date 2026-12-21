@@ -4,6 +4,7 @@ import { STAGES } from './stages.js';
 import * as SND from './sound.js';
 import { netAvailable, hostRoom, joinRoom, cleanCode, MAX_PLAYERS } from './net.js';
 import { PLAYER_COLORS } from './others.js';
+import { openSettings } from './settings.js';
 
 const $ = (id) => document.getElementById(id);
 const PAGES_URL = 'https://ryoryoryo928p-ui.github.io/my-new-game/';
@@ -35,6 +36,7 @@ export function runTitle({ canContinue }) {
     $('m-cont').onclick = () => done({ mode: 'continue' });
     $('m-solo').onclick = () => show('s-stage');
     $('m-skin').onclick = (e) => soon(e.currentTarget);
+    $('m-set').onclick = () => openSettings();
     $('m-multi').classList.remove('dim');
     $('m-multi').onclick = () => {
       $('mu-msg').innerHTML = netAvailable() ? '' : `この画面では、マルチの通信が使えない。<br><a href="${PAGES_URL}" target="_blank" rel="noopener">GitHubのページ</a>で開いてな`;

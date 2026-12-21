@@ -1,5 +1,7 @@
 // 一人称の移動。PC：WASD＋マウス（クリックでマウスを固定）。固定できないときはドラッグで見回す。
 // スマホ：画面の左をなぞって移動（スティック）、右をなぞって見回し。闇夜商店のタッチ操作と同じ作り。
+import { down as keyDown } from './keys.js';
+
 export function createPlayer(level, camera, canvas) {
   const P = {
     x: level.start.x, z: level.start.z, yaw: Math.PI / 2, pitch: 0,
@@ -88,12 +90,12 @@ export function createPlayer(level, camera, canvas) {
     }
     let f = 0, s = 0;
     if (active) {
-      if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
-      if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
-      if (keys.has('KeyD') || keys.has('ArrowRight')) s += 1;
-      if (keys.has('KeyA') || keys.has('ArrowLeft')) s -= 1;
+      if (keyDown(keys, 'forward')) f += 1;
+      if (keyDown(keys, 'back')) f -= 1;
+      if (keyDown(keys, 'right')) s += 1;
+      if (keyDown(keys, 'left')) s -= 1;
     }
-    P.running = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    P.running = keyDown(keys, 'run');
     if (active && (stick.x || stick.y)) {   // スティック：端まで倒すと走る
       f = -stick.y; s = stick.x;
       if (Math.hypot(f, s) > 0.95) P.running = true;
@@ -115,7 +117,7 @@ export function createPlayer(level, camera, canvas) {
     P.bob += moved * (P.running ? 4.2 : 5.2);
     const bobY = Math.sin(P.bob) * (P.running ? 0.05 : 0.03) * Math.min(1, P.moving);
     if (P.fly) {
-      const v = ((active && keys.has('Space')) || P.up ? 1 : 0) - ((active && keys.has('KeyC')) || P.down ? 1 : 0);
+      const v = ((active && keyDown(keys, 'flyUp')) || P.up ? 1 : 0) - ((active && keyDown(keys, 'flyDown')) || P.down ? 1 : 0);
       P.y = Math.max(0.3, Math.min(40, P.y + v * 3 * P.speed * dt));
     } else P.y = P.eye;
     camera.position.set(P.x, P.y + (P.fly ? 0 : bobY), P.z);
