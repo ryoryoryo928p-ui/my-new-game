@@ -7,11 +7,12 @@ export function createItems(scene, level, world, map) {
   const views = new Map();
 
   // マップの items の決まりにしたがって、毎回ちがう場所に置く
-  function placeAll() {
+  function placeAll(players = 1) {
     world.items = [];
     const used = new Set();
     for (const rule of map.items || []) {
-      for (let n = 0; n < (rule.count || 1); n++) {
+      const total = (rule.count || 1) + (rule.perPlayer || 0) * (players - 1);   // perPlayer：人が1人ふえるごとに、ふやす数
+      for (let n = 0; n < total; n++) {
         const spot = pick(rule.in, used);
         if (!spot) continue;
         world.items.push({ id: 'item' + world.nextId++, type: rule.type, key: rule.key || null, name: rule.name, x: spot.x, z: spot.z, taken: false });

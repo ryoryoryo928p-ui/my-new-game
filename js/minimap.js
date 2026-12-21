@@ -1,17 +1,30 @@
 // 左上の地図。歩いて見たところだけが少しずつ描かれていく。
+// 小さい地図と、大きい地図（部屋の名前つき）を切りかえられる。仲間は色つきの三角で、いつも出る。
 export function createMinimap(level, cv) {
-  const S = 3, W = level.W, H = level.H;
-  cv.width = W * S; cv.height = H * S;
+  const SMALL = 3, BIG = 10, W = level.W, H = level.H;
+  let S = SMALL, big = false;
   const g = cv.getContext('2d');
   const seen = new Uint8Array(W * H);
+  const resize = () => { S = big ? BIG : SMALL; cv.width = W * S; cv.height = H * S; };
+  resize();
+  function setBig(v) {
+    big = v; resize();
+    // 大きい地図は、画面いっぱいに（縦横の比率はそのまま）
+    cv.style.width = v ? Math.floor(Math.min(innerWidth * 0.94, innerHeight * 0.84 * W / H)) + 'px' : '';
+  }
 
   function reveal(px, pz, rad) {
     for (let y = Math.floor(pz - rad); y <= pz + rad; y++) for (let x = Math.floor(px - rad); x <= px + rad; x++) {
       if (x < 0 || y < 0 || x >= W || y >= H) continue;
       if ((x + 0.5 - px) ** 2 + (y + 0.5 - pz) ** 2 > rad * rad) continue;
-      // 今いる部屋のマスはまとめて見えたことにする
       seen[y * W + x] = 1;
     }
+  }
+  function arrow(x, z, ang, size, fill, edge) {
+    g.save(); g.translate(x * S, z * S); g.rotate(ang);
+    g.fillStyle = fill; g.beginPath(); g.moveTo(0, -size * 1.4); g.lineTo(size, size); g.lineTo(-size, size); g.closePath(); g.fill();
+    if (edge) { g.strokeStyle = edge; g.lineWidth = big ? 2 : 1; g.stroke(); }
+    g.restore();
   }
 
   function draw(P, extra) {
@@ -25,15 +38,28 @@ export function createMinimap(level, cv) {
       g.fillStyle = c === '#' ? '#4a4d55' : c === 'W' ? '#3a5a8a' : c === 'D' ? '#b08850' : c === 'L' ? '#a04040' : c === 'E' ? '#40a070' : c === 'S' ? '#777' : '#1d2026';
       g.fillRect(x * S, y * S, S, S);
     }
+    // 大きい地図：行ったことのある部屋の名前
+    if (big) {
+      g.font = `bold ${S * 1.7}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (const r of level.map.rooms || []) {
+        let any = false;   // 部屋のどこか1マスでも見えていたら、名前を出す
+        for (let y = r.y; y < r.y + r.h && !any; y++) for (let x = r.x; x < r.x + r.w; x++) if (seen[y * W + x]) { any = true; break; }
+        if (!any) continue;
+        const tx = (r.x + r.w / 2) * S, ty = (r.y + r.h / 2) * S;
+        g.lineWidth = 4; g.strokeStyle = '#000d'; g.strokeText(r.name, tx, ty);
+        g.fillStyle = '#e6e0cc'; g.fillText(r.name, tx, ty);
+      }
+    }
     // 開発者モード：ロッカーの場所
     if (extra?.hides) { g.fillStyle = '#7fd0ff'; for (const h of level.hides) g.fillRect(h.x * S - 2, h.z * S - 2, 4, 4); }
+    // 仲間（色つきの三角。倒れている人は赤くふちどる）
+    for (const f of extra?.friends || []) {
+      const ang = Math.atan2(f.fx || 0, -(f.fz || 0));
+      arrow(f.x, f.z, ang, big ? 7 : 3.6, f.color, f.down ? '#ff3030' : '#fff');
+    }
     // 自分（向きつき）
-    g.save();
-    g.translate(P.x * S, P.z * S); g.rotate(-P.yaw);
-    g.fillStyle = '#ffd76a';
-    g.beginPath(); g.moveTo(0, -5); g.lineTo(3.5, 3.5); g.lineTo(-3.5, 3.5); g.closePath(); g.fill();
-    g.restore();
+    arrow(P.x, P.z, -P.yaw, big ? 7 : 3.6, '#ffd76a', big ? '#000' : null);
     return room;
   }
-  return { draw, seen };
+  return { draw, seen, setBig };
 }
