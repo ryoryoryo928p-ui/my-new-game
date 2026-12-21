@@ -62,6 +62,7 @@ async function boot(saved) {
     SND.initSound();
     document.body.classList.remove('title', 'paused');
     playing = true;
+    if (player.touch) return;
     try { await canvas.requestPointerLock(); } catch { /* 固定できなくてもドラッグで見回せる */ }
   };
   $('go').textContent = saved && saved.x ? 'つづける' : 'はじめる';
@@ -87,6 +88,10 @@ async function boot(saved) {
     if (e.code === 'KeyM') $('hud').classList.toggle('hide');
     if (e.code === 'KeyV') { const m = SND.toggleMute(); toast(m ? '音：OFF' : '音：ON', 1); }
   });
+  // スマホのボタン
+  $('fl').addEventListener('pointerdown', (e) => { e.stopPropagation(); torchOn = !torchOn; SND.click(); });
+  $('act').addEventListener('pointerdown', (e) => { e.stopPropagation(); interact(); });
+  $('mp').addEventListener('pointerdown', (e) => { e.stopPropagation(); $('hud').classList.toggle('hide'); });
   canvas.addEventListener('click', () => { if (playing && document.pointerLockElement === canvas) interact(); });
 
   function findFocus() {
@@ -119,7 +124,9 @@ async function boot(saved) {
 
     if (playing) {
       focus = findFocus();
-      $('prompt').textContent = focus ? `E / クリック：${focus.label()}` : '';
+      $('prompt').textContent = focus ? (player.touch ? focus.label() : `E / クリック：${focus.label()}`) : '';
+      $('act').classList.toggle('on', !!focus);
+      if (focus) $('act').textContent = focus.label().length > 4 ? '調べる' : focus.label();
       const room = mini.draw(P);
       const name = room ? room.name : '廊下';
       if (name !== lastRoom) { lastRoom = name; $('where').textContent = name; if (room && room.type !== 'stairs') toast(name, 1.6); }

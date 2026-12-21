@@ -1,4 +1,5 @@
 // 一人称の移動。PC：WASD＋マウス（クリックでマウスを固定）。固定できないときはドラッグで見回す。
+// スマホ：画面の左をなぞって移動（スティック）、右をなぞって見回し。闇夜商店のタッチ操作と同じ作り。
 export function createPlayer(level, camera, canvas) {
   const P = {
     x: level.start.x, z: level.start.z, yaw: Math.PI / 2, pitch: 0,
@@ -22,6 +23,27 @@ export function createPlayer(level, camera, canvas) {
   });
   canvas.addEventListener('mousedown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
   addEventListener('mouseup', () => { dragging = false; });
+
+  // ---- タッチ ----
+  const touch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+  if (touch) document.body.classList.add('touch');
+  const stick = { x: 0, y: 0 };
+  const $ = (id) => document.getElementById(id);
+  const sk = $('stick'), kb = $('knob');
+  let sid = null, sx = 0, sy = 0, lid = null, lx = 0, ly = 0;
+  $('zl').addEventListener('pointerdown', (e) => { sid = e.pointerId; sx = e.clientX; sy = e.clientY; e.target.setPointerCapture(sid); sk.style.display = 'block'; sk.style.left = sx + 'px'; sk.style.top = sy + 'px'; });
+  $('zl').addEventListener('pointermove', (e) => {
+    if (e.pointerId !== sid) return;
+    let dx = e.clientX - sx, dy = e.clientY - sy; const l = Math.hypot(dx, dy), m = 45;
+    if (l > m) { dx *= m / l; dy *= m / l; }
+    stick.x = dx / m; stick.y = dy / m; kb.style.left = (30 + dx) + 'px'; kb.style.top = (30 + dy) + 'px';
+  });
+  const endS = (e) => { if (e.pointerId !== sid) return; sid = null; stick.x = stick.y = 0; sk.style.display = 'none'; kb.style.left = kb.style.top = '30px'; };
+  $('zl').addEventListener('pointerup', endS); $('zl').addEventListener('pointercancel', endS);
+  $('zr').addEventListener('pointerdown', (e) => { lid = e.pointerId; lx = e.clientX; ly = e.clientY; e.target.setPointerCapture(lid); });
+  $('zr').addEventListener('pointermove', (e) => { if (e.pointerId !== lid) return; look((e.clientX - lx) * 2.4, (e.clientY - ly) * 2.4); lx = e.clientX; ly = e.clientY; });
+  const endL = (e) => { if (e.pointerId === lid) lid = null; };
+  $('zr').addEventListener('pointerup', endL); $('zr').addEventListener('pointercancel', endL);
 
   // ---- 当たり判定 ----
   function hits(x, z) {
@@ -49,7 +71,11 @@ export function createPlayer(level, camera, canvas) {
       if (keys.has('KeyA') || keys.has('ArrowLeft')) s -= 1;
     }
     P.running = keys.has('ShiftLeft') || keys.has('ShiftRight');
-    const len = Math.hypot(f, s);
+    if (active && (stick.x || stick.y)) {   // スティック：端まで倒すと走る
+      f = -stick.y; s = stick.x;
+      if (Math.hypot(f, s) > 0.95) P.running = true;
+    }
+    const len = Math.max(Math.hypot(f, s), (stick.x || stick.y) ? 1 : 0);
     let moved = 0;
     if (len > 0) {
       const sp = (P.running ? 3.6 : 1.9) * dt / len;
@@ -73,5 +99,5 @@ export function createPlayer(level, camera, canvas) {
     return null;
   }
 
-  return { P, keys, update };
+  return { P, keys, update, touch };
 }
