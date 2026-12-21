@@ -6,8 +6,8 @@
 <title>廃校（試作）</title>
 <meta name="claude:search" content="夜の廃校の1階を一人称で歩き回るローポリ3Dホラーの試作。暗がりから近づく影法師に懐中電灯を当てて消し、鍵と電池を拾って玄関から脱出する。ロッカーに隠れてやり過ごすこともできる。PCはキーボードとマウス、スマホは指で操作する。懐中電灯で暗い教室や廊下、保健室や理科室を照らし、引き戸を開けて探索する。ドット絵の小物と、歩いた所だけ描かれる地図つき。">
 <!-- stamp:start（tools/stamp.py が書きかえる） -->
-<link rel="stylesheet" href="style.css?v=1222-0311">
-<script type="importmap">{"imports": {"./js/dev.js": "./js/dev.js?v=1222-0311", "./js/items.js": "./js/items.js?v=1222-0311", "./js/kagebo.js": "./js/kagebo.js?v=1222-0311", "./js/level.js": "./js/level.js?v=1222-0311", "./js/life.js": "./js/life.js?v=1222-0311", "./js/main.js": "./js/main.js?v=1222-0311", "./js/minimap.js": "./js/minimap.js?v=1222-0311", "./js/net.js": "./js/net.js?v=1222-0311", "./js/others.js": "./js/others.js?v=1222-0311", "./js/player.js": "./js/player.js?v=1222-0311", "./js/sound.js": "./js/sound.js?v=1222-0311", "./js/sprites.js": "./js/sprites.js?v=1222-0311", "./js/stages.js": "./js/stages.js?v=1222-0311", "./js/tex.js": "./js/tex.js?v=1222-0311", "./js/title.js": "./js/title.js?v=1222-0311", "./js/world.js": "./js/world.js?v=1222-0311", "./vendor/three.core.js": "./vendor/three.core.js?v=1222-0311", "./vendor/three.module.js": "./vendor/three.module.js?v=1222-0311"}}</script>
+<link rel="stylesheet" href="style.css?v=1222-0329">
+<script type="importmap">{"imports": {"./js/dev.js": "./js/dev.js?v=1222-0329", "./js/items.js": "./js/items.js?v=1222-0329", "./js/kagebo.js": "./js/kagebo.js?v=1222-0329", "./js/level.js": "./js/level.js?v=1222-0329", "./js/life.js": "./js/life.js?v=1222-0329", "./js/main.js": "./js/main.js?v=1222-0329", "./js/minimap.js": "./js/minimap.js?v=1222-0329", "./js/net.js": "./js/net.js?v=1222-0329", "./js/others.js": "./js/others.js?v=1222-0329", "./js/player.js": "./js/player.js?v=1222-0329", "./js/sound.js": "./js/sound.js?v=1222-0329", "./js/sprites.js": "./js/sprites.js?v=1222-0329", "./js/stages.js": "./js/stages.js?v=1222-0329", "./js/tex.js": "./js/tex.js?v=1222-0329", "./js/title.js": "./js/title.js?v=1222-0329", "./js/world.js": "./js/world.js?v=1222-0329", "./vendor/three.core.js": "./vendor/three.core.js?v=1222-0329", "./vendor/three.module.js": "./vendor/three.module.js?v=1222-0329"}}</script>
 <!-- stamp:end -->
 </head>
 <body class="title">
@@ -15,10 +15,11 @@
 <div id="hud"><canvas id="mini"></canvas><div id="where"></div><div id="hp"></div><div id="bat"><i id="batbar"></i></div><div id="inv"></div></div>
 <div id="cross"></div><div id="hurt"></div><div id="hideov"></div><div id="downov"><p id="downmsg">倒れた……</p><p id="downsub"></p><b id="retry">スタートからやり直す</b></div>
 <div id="prompt"></div>
+<div id="hold"><i id="holdbar"></i><span>助け起こしている……</span></div>
 <div id="toast"></div>
 <div id="room"></div>
 <div id="lost"><p>部屋とのつながりが切れた</p><b id="lostback">タイトルへ</b></div>
-<div id="hint">WASD 移動 / マウス 見回し / Shift 走る / E・クリック 調べる・開ける / F 懐中電灯 / M 地図 / V 音 / P 開発者モード / Esc 止める</div>
+<div id="hint">WASD 移動 / マウス 見回し / Shift 走る / E 調べる・開ける・隠れる / 左クリック か F 懐中電灯 / E長押し 助け起こす / M 地図（小→大→消す） / V 音 / P 開発者モード / Esc 止める</div>
 <div id="start">
   <div class="scr" id="s-logo">
     <h1 class="logo">廃校</h1>
@@ -75,7 +76,7 @@
     <button class="back" data-to="s-menu">もどる</button>
   </div>
   <p id="hint2"></p>
-  <div id="ver">v1222-0311</div>
+  <div id="ver">v1222-0329</div>
 </div>
 <div class="zone" id="zl"></div><div class="zone" id="zr"></div>
 <div id="stick"><div id="knob"></div></div>
@@ -84,6 +85,6 @@
 <div id="win"><h2>脱出した</h2><p>外の空気が、つめたい。</p><p id="wintime"></p><b id="again">もう一度</b></div>
 <div id="paused"><p>止めています</p><b id="pause">クリックで再開</b></div>
 <script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/main.js?v=1222-0311"></script>
+<script type="module" src="js/main.js?v=1222-0329"></script>
 </body>
 </html>

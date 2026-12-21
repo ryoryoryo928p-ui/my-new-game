@@ -11,7 +11,7 @@ import { createLife } from './life.js';
 import { createWorld, snapshotWorld, applyWorld } from './world.js';
 import { runTitle } from './title.js';
 import { STAGES } from './stages.js';
-import { createOthers } from './others.js';
+import { createOthers, PLAYER_COLORS } from './others.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -52,10 +52,14 @@ async function boot(saved) {
   camera.add(torch, torchTarget); torch.target = torchTarget;
   const glow = new THREE.PointLight(0xffe0b0, 0.25, 2.5, 2);   // 手元のこぼれ光
   camera.add(glow);
-  let torchOn = true, torchFlick = 0;
+  // 非常灯：電池が切れて、予備もないとき、足元だけがぼんやり見える（影法師を追い払う力はない）
+  const emergency = new THREE.PointLight(0x9fb4d8, 0, 5.2, 1.6);
+  emergency.position.set(0, -0.95, 0);
+  camera.add(emergency);
+  let torchOn = true, torchFlick = 0, emergencyOn = false;
   function toggleTorch() {
     if (P.hiding) { toast('ロッカーの中では、光がもれてしまう', 1.4); return; }
-    if (!torchOn && P.battery <= 0 && !useBattery()) { toast('電池が切れている', 1.2); return; }
+    if (!torchOn && P.battery <= 0 && !useBattery()) { toast('電池が切れている。電池を拾うと、また点けられる', 2); return; }
     torchOn = !torchOn; SND.click();
   }
 
@@ -135,7 +139,7 @@ async function boot(saved) {
     torchOn = saved.torch !== false;
   }
   if (isGuest) applyWorld(world, choice.welcome.world);   // 入った人は、親の世界をもらう
-  if (!world.items.length && !isGuest) items.placeAll();
+  if (!world.items.length && !isGuest) items.placeAll(net ? net.conns.size + 1 : 1);   // 電池は、人数がふえた分だけふやす
   if (net) life.opt.rule = 'team';   // マルチでは、倒れたら仲間を待つ   // 鍵や電池を、毎回ちがう場所に置く
   let fresh = false;   // 「もう一度」を押したら、次は最初から
   window.claude?.hot?.snapshot?.(() => (fresh || net) ? {} : ({
@@ -226,6 +230,14 @@ async function boot(saved) {
     if (document.pointerLockElement) document.exitPointerLock();
   }
   $('again').addEventListener('click', () => { fresh = true; location.reload(); });
+  // 地図：M（スマホは「地図」）で 小 → 大（部屋名つき）→ なし の順に切りかえる
+  let mapMode = 1;   // 0 なし　1 小　2 大
+  function cycleMap() {
+    mapMode = (mapMode + 1) % 3;
+    $('hud').classList.toggle('hide', mapMode === 0);
+    mini.setBig(mapMode === 2);
+    $('mini').classList.toggle('big', mapMode === 2);
+  }
   // ---- 開発者モード ----
   const dev = createDev(document.body, (open) => {
     document.body.classList.toggle('devopen', open);
@@ -233,7 +245,7 @@ async function boot(saved) {
     else if (!player.touch && playing) canvas.requestPointerLock?.()?.catch?.(() => {});
   });
   const F = dev.flags;
-  F.noFlicker = false; F.infBattery = false; F.showItems = false; F.bright = false; F.noFog = false; F.info = false; F.monsters = true;
+  F.noFlicker = false; F.infBattery = false; F.showItems = false; F.bright = false; F.noFog = false; F.info = false; F.monsters = true; F.emergencyI = 3;
   const G = '動き', V = '見え方', K = '怪異', E = 'イベント', WP = 'ワープ';
   dev.toggle(G, '壁抜け', () => P.noclip, (v) => { P.noclip = v; });
   dev.toggle(G, '空を飛ぶ', () => P.fly, (v) => { P.fly = v; document.body.classList.toggle('flying', v); if (!v) P.y = P.eye; },
@@ -276,6 +288,7 @@ async function boot(saved) {
     drawInv();
   });
   dev.action(IT, '電池を満タン', () => { P.battery = 100; });
+  dev.action(IT, '電池を切らす（非常灯の確認）', () => { P.inv = P.inv.filter((it) => it.type !== 'battery'); P.battery = 0; torchOn = false; drawInv(); });
   dev.toggle(IT, '電池が減らない', () => F.infBattery, (v) => { F.infBattery = v; });
   dev.toggle(IT, '落ちている物を光らせる', () => F.showItems, (v) => { F.showItems = v; });
   dev.action(IT, '持ち物を捨てる', () => { P.inv = []; drawInv(); });
@@ -301,18 +314,22 @@ async function boot(saved) {
     if (!playing) return;
     if (P.life === 'down') { if ($('retry').style.display !== 'none' && (e.code === 'KeyE' || e.code === 'Space' || e.code === 'KeyR')) life.respawn(); return; }
     if (P.hiding && (e.code === 'KeyE' || e.code === 'Space')) { exitHide(); return; }
-    if (e.code === 'KeyE') interact();
-    if (e.code === 'KeyF') toggleTorch();
-    if (e.code === 'KeyM') $('hud').classList.toggle('hide');
+    if (e.code === 'KeyE' && !e.repeat) { if (focus?.player) holding = true; else interact(); }
+    if (e.code === 'KeyF' && !e.repeat) toggleTorch();
+    if (e.code === 'KeyM' && !e.repeat) cycleMap();
     if (e.code === 'KeyV') { const m = SND.toggleMute(); toast(m ? '音：OFF' : '音：ON', 1); }
   });
+  addEventListener('keyup', (e) => { if (e.code === 'KeyE') holding = false; });
+  addEventListener('blur', () => { holding = false; });
   // スマホのボタン
   $('fl').addEventListener('pointerdown', (e) => { e.stopPropagation(); toggleTorch(); });
-  $('act').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (P.life === 'down') return; if (P.hiding) exitHide(); else interact(); });
-  $('mp').addEventListener('pointerdown', (e) => { e.stopPropagation(); $('hud').classList.toggle('hide'); });
+  $('act').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (P.life === 'down') return; if (P.hiding) exitHide(); else if (focus?.player) holding = true; else interact(); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('act').addEventListener(ev, () => { holding = false; });
+  $('mp').addEventListener('pointerdown', (e) => { e.stopPropagation(); cycleMap(); });
+  // 左クリック：懐中電灯のオン／オフ（調べるのは E）
   canvas.addEventListener('click', () => {
     if (P.life === 'down' && $('retry').style.display !== 'none') { life.respawn(); return; }
-    if (playing && document.pointerLockElement === canvas && P.life === 'ok') { if (P.hiding) exitHide(); else interact(); } });
+    if (playing && document.pointerLockElement === canvas && P.life === 'ok') toggleTorch(); });
 
   function findFocus() {
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
@@ -334,7 +351,20 @@ async function boot(saved) {
   let sendT = 0, worldT = 0;
   function friendTargets() {   // 倒れた仲間を「助け起こす」
     if (!net) return [];
-    return others.list().filter((s) => s && s.down && !s.hidden).map((s) => ({ x: s.x, z: s.z, r: 1.6, player: s.id, label: () => '助け起こす', act: () => ({}) }));
+    return others.list().filter((s) => s && s.down && !s.hidden).map((s) => ({ x: s.x, z: s.z, r: 1.6, player: s.id, label: () => '助け起こす（長押し）', act: () => ({}) }));
+  }
+  const REVIVE_SEC = 3;       // 助け起こすのに、押し続ける秒数（すぐ起こせてしまわないように）
+  let holding = false, holdT = 0, holdOf = null;
+  function updateHold(dt) {
+    const f = (P.life === 'ok' && !P.hiding && playing) ? focus : null;
+    if (holding && f?.player) {
+      if (holdOf !== f.player) { holdOf = f.player; holdT = 0; }
+      holdT += dt;
+      if (holdT >= REVIVE_SEC) { reviveFriend(f.player); holding = false; holdT = 0; holdOf = null; }
+    } else { holdT = 0; holdOf = null; if (!f?.player) holding = false; }
+    const on = holdT > 0;
+    $('hold').style.display = on ? 'block' : 'none';
+    if (on) $('holdbar').style.width = Math.min(100, holdT / REVIVE_SEC * 100) + '%';
   }
   function reviveFriend(id) {
     if (isHost) net.send(id, { t: 'revive', by: P.id }); else net.send({ t: 'revive', target: id });
@@ -424,6 +454,7 @@ async function boot(saved) {
       heartT -= dt;
       if (heartT < 0) { const v = 1 - kk.near / 8; SND.heart(0.3 + v * 0.7); heartT = 1.1 - v * 0.6; if (Math.random() < 0.3) SND.whisper(Math.random() * 2 - 1); }
     }
+    updateHold(dt);
     if (shake > 0) { shake -= dt; camera.position.x += (Math.random() - 0.5) * shake * 0.15; camera.position.y += (Math.random() - 0.5) * shake * 0.1; }
 
     // 懐中電灯はときどき弱くなる
@@ -438,6 +469,10 @@ async function boot(saved) {
     if (P.battery < 20 && torchOn) { k *= 0.45 + P.battery / 40; if (Math.random() < 0.02) k *= 0.2; }   // 電池が少ないと暗く、ちらつく
     torch.intensity = torchOn ? 14 * k : 0;
     glow.intensity = torchOn ? 0.25 * k : 0;
+    const eOn = !torchOn && P.battery <= 0 && !P.hiding && P.life === 'ok';
+    if (eOn && !emergencyOn && playing) toast('非常灯が、足元をぼんやり照らしている……', 3);
+    emergencyOn = eOn;
+    emergency.intensity += ((eOn ? F.emergencyI : 0) - emergency.intensity) * Math.min(1, dt * 4);
     $('batbar').style.width = P.battery + '%';
     $('bat').classList.toggle('low', P.battery < 20);
 
@@ -445,11 +480,11 @@ async function boot(saved) {
       life.update(dt);
       focus = (P.hiding || P.life !== 'ok') ? null : findFocus();
       const lb = focus ? focus.label(P) : '';
-      $('prompt').textContent = focus ? (player.touch ? lb : `E / クリック：${lb}`) : '';
+      $('prompt').textContent = focus ? (player.touch ? lb : `E${focus.player ? ' 長押し：助け起こす' : '：' + lb}`) : '';
       $('act').classList.toggle('on', !!focus);
-      if (focus) $('act').textContent = lb.startsWith('拾う') ? '拾う' : lb.startsWith('ロッカー') ? '隠れる' : lb.length > 4 ? '調べる' : lb;
-      if (P.hiding) { $('act').textContent = '出る'; $('act').classList.add('on'); $('prompt').textContent = player.touch ? '' : 'E / Space / クリック：出る'; }
-      const room = mini.draw(P, { hides: F.showHides });
+      if (focus) $('act').textContent = focus.player ? '助ける' : lb.startsWith('拾う') ? '拾う' : lb.startsWith('ロッカー') ? '隠れる' : lb.length > 4 ? '調べる' : lb;
+      if (P.hiding) { $('act').textContent = '出る'; $('act').classList.add('on'); $('prompt').textContent = player.touch ? '' : 'E / Space：出る'; }
+      const room = mini.draw(P, { hides: F.showHides, friends: others.list().map((f) => ({ x: f.x, z: f.z, fx: f.fx, fz: f.fz, down: f.down, color: PLAYER_COLORS[f.id] || '#888' })) });
       const name = room ? room.name : '廊下';
       if (name !== lastRoom) { lastRoom = name; $('where').textContent = name; if (room && room.type !== 'stairs') toast(name, 1.6); }
       distantT -= dt;

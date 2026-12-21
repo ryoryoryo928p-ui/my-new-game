@@ -331,7 +331,8 @@
     "science",
     "nurse",
     "toilet"
-   ]
+   ],
+   "perPlayer": 1
   }
  ],
  "hides": [

@@ -159,3 +159,10 @@ body.lost #lost{display:flex}
 #s-lobby.host #lb-start{display:block}
 @media (max-height:520px){#lb-code{font-size:30px}#s-lobby .lb-body{flex-wrap:nowrap;gap:16px}#lb-players{gap:4px}#lb-players li{padding:5px 10px;font-size:13px}#lb-stages .stage{width:76px;height:70px}#s-lobby .menu.row button{padding:8px 22px;font-size:15px}#s-lobby{gap:8px}}
 #ver{position:absolute;right:10px;bottom:8px;font-size:11px;color:#555c66;letter-spacing:.05em}
+/* 大きい地図 */
+#mini.big{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;background:#000d;border:1px solid #fff4;max-width:94vw}
+body.touch #mini.big{width:auto}
+/* 助け起こしの長押し */
+#hold{position:fixed;left:50%;top:56%;transform:translateX(-50%);width:220px;height:26px;border:1px solid #fff8;background:#000b;border-radius:4px;display:none;z-index:5;overflow:hidden;pointer-events:none}
+#holdbar{position:absolute;left:0;top:0;bottom:0;width:0;background:#4f9a52cc}
+#hold span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;letter-spacing:.1em;color:#fff}
