@@ -22,7 +22,7 @@ body.touch{touch-action:none}
 #stick{position:fixed;width:90px;height:90px;border:2px solid #fff4;border-radius:50%;margin:-45px 0 0 -45px;pointer-events:none;display:none}
 #knob{position:absolute;left:30px;top:30px;width:30px;height:30px;border-radius:50%;background:#fff6}
 .tb{position:fixed;top:14px;width:48px;height:48px;border-radius:50%;border:1px solid #fff5;background:#0008;color:#fff;font-size:20px;display:none;align-items:center;justify-content:center;z-index:5}
-#fl{right:14px}#mp{right:72px;font-size:13px}#tl{right:130px}
+#fl{right:14px}#mp{right:72px;font-size:13px}#tl{right:130px}#gv{right:188px}
 #act{position:fixed;right:24px;bottom:110px;min-width:84px;height:84px;padding:0 10px;border-radius:42px;border:1px solid #fff6;background:#1a2a40cc;color:#fff;font-size:15px;display:none;align-items:center;justify-content:center;z-index:5;opacity:.35}
 #act.on{opacity:1;border-color:#ffd76a}
 body.touch .tb,body.touch #act{display:flex}
@@ -192,3 +192,9 @@ body.settings #settings{display:flex}
 
 #tool{margin-top:6px;font-size:13px;background:#000a;border:1px solid #c9b6ff66;border-radius:4px;padding:3px 8px;width:max-content;color:#e3d8ff;display:none}#tool.cool{opacity:.55}#tool b{font-weight:normal;color:#9aa}
 body:not(.net) .nonet{display:none}
+
+#hands{position:fixed;left:0;right:0;bottom:0;height:0;pointer-events:none;z-index:2;display:none}
+#handL,#handR{position:absolute;bottom:-26px;image-rendering:pixelated;transform-origin:50% 100%}
+#handL{left:5vw;width:min(120px,22vw);height:auto}
+#handR{right:5vw;width:min(130px,24vw);height:auto}
+body.hiding #hands,body.down #hands,body.title #hands,body.won #hands,body.paused #hands,body.lost #hands{display:none!important}
