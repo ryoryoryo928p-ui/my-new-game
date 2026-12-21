@@ -37,10 +37,27 @@ footer{max-width:1240px;margin:0 auto;padding:20px;color:var(--sub);font-size:13
 <section><h2>影法師（どこにでも出る雑魚。光を当てると消える）</h2><p>最初に作る怪異。A・B・Cの3種とも使い、出るたびにランダムで選ぶ。</p><div class="grid" id="g1"></div></section>
 <section><h2>ほかの雑魚の案</h2><p>どのステージにも出る。</p><div class="grid" id="g2"></div></section>
 <section><h2>学校の七不思議の案</h2><p>廃校だけに出る。まだ作らない、見た目の方向性の確認用。</p><div class="grid" id="g3"></div></section>
+<section><h2>道具（アイテムボックス）</h2><p>箱から出る6つの道具と、箱の絵。</p><div class="grid" id="g4"></div></section>
+<section><h2>拾える物</h2><p>鍵と電池。落ちている。</p><div class="grid" id="g5"></div></section>
+<section><h2>プレイヤーと手元</h2><p>仲間の姿と、自分の画面の左手。</p><div class="grid" id="g6"></div></section>
 <footer>すべて試作の絵です。色や形はあとで変えられます。</footer>
 <script>
 {
 // 1文字=1ドット、'.'は透明。e は暗い中でも光る色（目など）
+const HPAL = { k: '#15151a', g: '#4a4d57', G: '#8b909c', w: '#e8e6dc', y: '#ffe9a8', Y: '#c9a23a', r: '#b01c28', R: '#6a0e16', s: '#d9b38f', b: '#5a3a24', p: '#d8d0b0', S: '#c8ccd6', d: '#2a1a1a' };
+// 12 文字×の細かい絵。'.' はすきま
+const HART = {
+  torchOff: ['....GGGG....', '...GggggG...', '...GggggG...', '....gggg....', '.....gg.....', '.....kk.....', '.....kk.....', '.....kk.....', '.....kk.....', '.....kk.....', '.....kk.....', '.....kk.....'],
+  torchOn: ['...yyyyyy...', '..yywwwwyy..', '..yywwwwyy..', '....gggg....', '.....gg.....', '.....kk.....', '.....kk.....', '.....kk.....', '.....kk.....', '.....kk.....', '.....kk.....', '.....kk.....'],
+  salt: ['....kkkk....', '...kwwwwk...', '...GGGGGG...', '..GwwwwwwG..', '..GwrrrrwG..', '..GwrwwrwG..', '..GwrrrrwG..', '..GwwwwwwG..', '..GwwwwwwG..', '...GGGGGG...'],
+  katana: ['.......SS...', '......SSw...', '.....SSw....', '....SSw.....', '...SSw......', '..SSw.......', '.YYw........', '.rRr........', 'rRr.........', 'kk..........'],
+  medkit: ['....GGGG....', '...G....G...', '.wwwwwwwwww.', '.wwwwrrwwww.', '.wwwrrrrwww.', '.wwwwrrwwww.', '.wwwwrrwwww.', '.wwwwwwwwww.', '.GGGGGGGGGG.'],
+  diary: ['..RRRRRRRR..', '.RrrrrrrrrR.', '.RrYYYYYYrR.', '.RrYrrrrYrR.', '.RrYrddrYrR.', '.RrYrrrrYrR.', '.RrYYYYYYrR.', '.RrrrrrrrrR.', '.RRRRRRRRRR.', '..pppppppp..'],
+  ward: ['..pppppp....', '.ppppppp....', '.pprrrpp....', '.pprppppp...', '.pprrrpp....', '.ppppppp....', '.pprrrpp....', '.pprpppp....', '.pprrrpp....', '.ppppppp....', '..pppppp....'],
+  rosary: ['.....SS.....', '.....SS.....', '...SSSSSS...', '...SSSSSS...', '.....SS.....', '..G..SS..G..', '.G...SS...G.', '.G........G.', '..G......G..', '...GGGGGG...'],
+};
+
+
 const K = [
  {g:'g1', id:'A', name:'影法師 A', tag:'人の形', note:'天井に届きそうなほど背が高い影。腕が膝より長い。白い目と、裂けたような赤い口。', glow:'#f4f4e8',
   pal:{k:'#030304',d:'#0c0c12',e:'#f4f4e8',r:'#b0141c',x:'#ff2a2a'},
@@ -69,6 +86,21 @@ const K = [
  {g:'g3', id:'I', name:'笑う肖像画', tag:'七不思議', note:'廊下の額縁。目が合うと口が開いて笑う。',
   pal:{g:'#b08a3a',d:'#6a5020',b:'#2a2418',f:'#c8b090',k:'#111',r:'#8a1a1a',w:'#e8e0d0'},
   art:['gggggggggggggg','gdddddddddddddg','gdbbbbbbbbbbdg','gdbbbkkkkbbbdg','gdbbkkkkkkbbdg','gdbbkffffkbbdg','gdbbfkffkfbbdg','gdbbffffffbbdg','gdbbfrwwrfbbdg','gdbbfrrrrfbbdg','gdbbbffffbbbdg','gdbbkkkkkkbbdg','gdbkkkkkkkkbdg','gdddddddddddddg','gggggggggggggg']},
+ {g:'g4', id:'K', name:'お清め塩', tag:'道具・3回', note:'右クリックで、前の影法師を払う。', zoom:5, pal:HPAL, art:HART.salt},
+ {g:'g4', id:'L', name:'妖刀', tag:'道具・レア', note:'1回だけの切り札。花子さんは、ひるませるだけ。', zoom:5, pal:HPAL, art:HART.katana},
+ {g:'g4', id:'M', name:'医療箱', tag:'道具・3回', note:'倒れた仲間をワンタッチで起こす。ハートも全回復。', zoom:5, pal:HPAL, art:HART.medkit},
+ {g:'g4', id:'N', name:'呪いの日記', tag:'道具・レア', note:'開くと雑魚は寄ってこなくなるが、花子さんの封が解ける。', zoom:5, pal:HPAL, art:HART.diary},
+ {g:'g4', id:'O', name:'結界お札', tag:'道具・1回', note:'扉に貼ると、5分間その部屋に怪異が入れない。', zoom:5, pal:HPAL, art:HART.ward},
+ {g:'g4', id:'P', name:'銀のロザリオ', tag:'道具', note:'持っているだけで、攻撃を1回防ぐ。', zoom:5, pal:HPAL, art:HART.rosary},
+ {g:'g4', id:'Q', name:'古い木箱（アイテムボックス）', tag:'箱', note:'長押しで開ける。開けると大きな音が鳴り、中の道具が1つ出る。', zoom:4, pal:{k:'#15151a',b:'#5a3a24',B:'#3a2416',Y:'#c9a23a'}, art:['..BBBBBBBBBB..','.BbbbbbbbbbbB.','.BbYbbbbbbYbB.','.BbbbbYYbbbbB.','BBBBBBYYBBBBBB','BbbbbbYYbbbbbB','BbbYbbbbbbYbbB','BbbbbbbbbbbbbB','BBBBBBBBBBBBBB']},
+ {g:'g5', id:'R', name:'鍵', tag:'拾える物', note:'校長室、倉庫、玄関の鍵。毎回ちがう場所にある。', zoom:6, pal:{y:'#e8c050',d:'#9a7820',w:'#fff6c0'}, art:['.yyy......','y...y.....','y.w.yyyyyy','y...y.d.d.','.yyy..d.d.']},
+ {g:'g5', id:'S', name:'電池', tag:'拾える物', note:'懐中電灯を約4分もたせる。仲間にわたせる。', zoom:6, pal:{k:'#202020',g:'#3ab060',w:'#e0e0e0',y:'#d8c040'}, art:['..ww..','kkkkkk','kggggk','kgyygk','kgyygk','kggggk','kggggk','kkkkkk']},
+ {g:'g6', id:'T', name:'懐中電灯（消えている）', tag:'手元・左手', note:'自分の画面の左下。', zoom:4, pal:HPAL, art:HART.torchOff},
+ {g:'g6', id:'U', name:'懐中電灯（点いている）', tag:'手元・左手', note:'点いている間は光る。電池が少ないとちらつく。', zoom:4, pal:HPAL, art:HART.torchOn},
+ {g:'g6', id:'V1', name:'プレイヤー（部屋主）', tag:'仲間の姿', make:'player0', note:'服の色で見分ける。右手に懐中電灯、左手に持っている道具が見える。', zoom:2, pal:{}, art:['.']},
+ {g:'g6', id:'V2', name:'プレイヤー（なかま1）', tag:'仲間の姿', make:'player1', note:'服の色で見分ける。右手に懐中電灯、左手に持っている道具が見える。', zoom:2, pal:{}, art:['.']},
+ {g:'g6', id:'V3', name:'プレイヤー（なかま2）', tag:'仲間の姿', make:'player2', note:'服の色で見分ける。右手に懐中電灯、左手に持っている道具が見える。', zoom:2, pal:{}, art:['.']},
+ {g:'g6', id:'V4', name:'プレイヤー（なかま3）', tag:'仲間の姿', make:'player3', note:'服の色で見分ける。右手に懐中電灯、左手に持っている道具が見える。', zoom:2, pal:{}, art:['.']},
 ];
 const pad = (a) => { const w = Math.max(...a.map(r => r.length)); return a.map(r => r.padEnd(w, '.').slice(0, w)); };
 let mode = 'dark';
@@ -125,7 +157,33 @@ function drawSeal() {
   return c;
 }
 
-const MAKE = { drawSeal, drawRoam };
+const toolSpriteH = (type) => { const a = HART[type]; if (!a) return null; const w = Math.max(...a.map((r) => r.length)), c = document.createElement('canvas'); c.width = w; c.height = a.length; const g = c.getContext('2d'); a.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.' && HPAL[ch]) { g.fillStyle = HPAL[ch]; g.fillRect(x, y, 1, 1); } })); return c; };
+function drawPlayer(shirt, back, down, tool) {
+  const c = document.createElement('canvas'); c.width = 16; c.height = 32;
+  const g = c.getContext('2d');
+  const px = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  if (back) { px(5, 1, 6, 8, '#1c1714'); }               // 後ろ向き：頭は髪だけ
+  else {
+    px(5, 1, 6, 3, '#1c1714');                          // 髪
+    px(5, 4, 6, 5, '#d9b38f');                          // 顔
+    px(5, 4, 1, 2, '#1c1714'); px(10, 4, 1, 2, '#1c1714');
+    px(6, 6, 1, 1, '#111'); px(9, 6, 1, 1, '#111');     // 目
+  }
+  px(4, 9, 8, 10, shirt);                               // 服
+  px(2, 10, 2, 8, shirt); px(12, 10, 2, 8, shirt);      // 腕
+  px(2, 18, 2, 2, '#d9b38f'); px(12, 18, 2, 2, '#d9b38f');
+  px(13, 16, 3, 3, '#555'); px(15, 16, 1, 3, '#ffe9a8');   // 手の懐中電灯
+  if (tool) { const ts = toolSpriteH(tool); if (ts) g.drawImage(ts, 0, 0, ts.width, ts.height, -1, 12, Math.min(8, ts.width * 0.62), Math.min(9, ts.height * 0.62)); }   // もう片方の手の道具
+  px(4, 19, 8, 9, '#2a2d35');                           // ズボン
+  px(7, 21, 2, 7, '#1a1c22');
+  px(4, 28, 3, 3, '#111'); px(9, 28, 3, 3, '#111');
+  g.fillStyle = '#0004'; g.fillRect(4, 9, 1, 10);
+  if (down) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#0006'; g.fillRect(0, 0, 16, 32); }
+  return c;
+}
+
+
+const MAKE = { drawSeal, drawRoam, player0: () => drawPlayer('#b0413e', false, false, 'salt'), player1: () => drawPlayer('#3e6cb0', false, false, 'medkit'), player2: () => drawPlayer('#4f9a52', false, false, null), player3: () => drawPlayer('#c9a23a', false, false, 'rosary') };
 const sprite = (k) => {
   if (k.make) return MAKE[k.make]();
   const a = pad(k.art), c = document.createElement('canvas'); c.width = a[0].length; c.height = a.length;
@@ -162,7 +220,7 @@ function draw(k, cv) {
   const near = mode === 'near', lit = mode === 'lit' || near;
   const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
   corridor(g, lit);
-  const s = sprite(k), sc = near ? Math.min(2.6, 72 / s.height, 112 / s.width) : Math.min(1.15, 60 / s.width);
+  const s = sprite(k), sc = k.zoom ? k.zoom * (near ? 1.5 : 1) : near ? Math.min(2.6, 72 / s.height, 112 / s.width) : Math.min(1.15, 60 / s.width);
   const w = Math.round(s.width * sc), h = Math.round(s.height * sc), x = 60 - w / 2, y = (near ? 76 : 56) - h;
   if (lit) {
     // 懐中電灯の円
