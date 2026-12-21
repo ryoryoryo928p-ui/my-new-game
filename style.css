@@ -166,3 +166,26 @@ body.touch #mini.big{width:auto}
 #hold{position:fixed;left:50%;top:56%;transform:translateX(-50%);width:220px;height:26px;border:1px solid #fff8;background:#000b;border-radius:4px;display:none;z-index:5;overflow:hidden;pointer-events:none}
 #holdbar{position:absolute;left:0;top:0;bottom:0;width:0;background:#4f9a52cc}
 #hold span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;letter-spacing:.1em;color:#fff}
+/* 設定画面（キー配置） */
+#gear{position:fixed;top:14px;right:62px;width:40px;height:40px;border-radius:50%;border:1px solid #fff4;background:#0008;display:flex;align-items:center;justify-content:center;font-size:19px;z-index:6;cursor:pointer;color:#ddd}
+body.title #gear,body.touch #gear,body.won #gear{display:none}
+body.touch #m-set{display:none}
+#settings{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000c;z-index:50}
+body.settings #settings{display:flex}
+#settings .panel{width:min(560px,94vw);max-height:92vh;overflow-y:auto;background:#0c0f15;border:1px solid #fff3;border-radius:8px;padding:16px 20px 14px;text-align:left}
+#settings h2{margin:0 0 6px;font-size:20px;letter-spacing:.3em;font-weight:500;text-align:center}
+#settings h3{margin:14px 0 4px;font-size:13px;letter-spacing:.2em;color:#8fa0b8;font-weight:500}
+.krow{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:14px}
+.krow span{flex:1;color:#cfd6e0}
+.kbtn{font:inherit;font-size:14px;min-width:92px;padding:6px 8px;color:#eee;background:#161b24;border:1px solid #fff3;border-radius:4px;cursor:pointer}
+.kbtn:hover{border-color:#fff8}
+.kbtn.empty{color:#667}
+.kbtn.wait{border-color:#f3d36b;color:#f3d36b;background:#2a2410}
+.kchk{display:block;margin-top:14px;font-size:14px;color:#cfd6e0;cursor:pointer}
+#settings-msg{min-height:1.5em;margin:10px 0 4px;color:#f3d36b;font-size:13px;text-align:center}
+#settings .srow{display:flex;gap:12px;justify-content:center;margin-top:6px}
+#settings .srow button{font:inherit;font-size:15px;padding:9px 20px;color:#ddd;background:#161b24;border:1px solid #fff4;border-radius:4px;cursor:pointer}
+#settings .srow button:hover{border-color:#fff9;color:#fff}
+#settings .note{margin:10px 0 0;font-size:12px;color:#7d848f;text-align:center}
+#pause-set{margin-left:10px}
+@media (max-height:560px){#settings .panel{padding:10px 14px}.krow{padding:1px 0;font-size:13px}#settings h3{margin:8px 0 2px}}

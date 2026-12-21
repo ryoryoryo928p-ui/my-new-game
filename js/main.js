@@ -12,6 +12,8 @@ import { createWorld, snapshotWorld, applyWorld } from './world.js';
 import { runTitle } from './title.js';
 import { STAGES } from './stages.js';
 import { createOthers, PLAYER_COLORS } from './others.js';
+import * as KB from './keys.js';
+import { openSettings, settingsOpen } from './settings.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -195,7 +197,7 @@ async function boot(saved) {
     h.mesh.visible = false;                         // 自分の入ったロッカーは、内側から見えないように
     document.body.classList.add('hiding');
     SND.door(false);
-    toast(player.touch ? '隠れた。「出る」で外へ' : '隠れた。E か Space で外へ', 2);
+    toast(player.touch ? '隠れた。「出る」で外へ' : `隠れた。${KB.first('use')} か ${KB.first('exit')} で外へ`, 2);
   }
   function exitHide() {
     const h = P.hiding; if (!h) return;
@@ -230,6 +232,13 @@ async function boot(saved) {
     if (document.pointerLockElement) document.exitPointerLock();
   }
   $('again').addEventListener('click', () => { fresh = true; location.reload(); });
+  // 画面の下の操作の一覧は、キー配置にあわせて書きかえる
+  const drawHint = () => { $('hint').textContent = KB.hintLine(); };
+  drawHint(); KB.subscribe(drawHint);
+  $('pause-set').addEventListener('click', (e) => { e.stopPropagation(); openSettings(); });
+  $('pause-set').addEventListener('pointerdown', (e) => e.stopPropagation());
+  $('gear').addEventListener('click', (e) => { e.stopPropagation(); if (playing && !won) { playing = false; document.body.classList.add('paused'); } openSettings(); });
+  $('gear').addEventListener('pointerdown', (e) => e.stopPropagation());
   // 地図：M（スマホは「地図」）で 小 → 大（部屋名つき）→ なし の順に切りかえる
   let mapMode = 1;   // 0 なし　1 小　2 大
   function cycleMap() {
@@ -249,7 +258,7 @@ async function boot(saved) {
   const G = '動き', V = '見え方', K = '怪異', E = 'イベント', WP = 'ワープ';
   dev.toggle(G, '壁抜け', () => P.noclip, (v) => { P.noclip = v; });
   dev.toggle(G, '空を飛ぶ', () => P.fly, (v) => { P.fly = v; document.body.classList.toggle('flying', v); if (!v) P.y = P.eye; },
-    player.touch ? '右下の↑↓で上下' : 'Space で上、C で下');
+    player.touch ? '右下の↑↓で上下' : `${KB.first('flyUp')} で上、${KB.first('flyDown')} で下`);
   dev.cycle(G, '速さ', ['×1', '×2', '×4'], () => '×' + P.speed, (v) => { P.speed = +v.slice(1); });
   dev.action(G, 'スタート地点へ戻る', () => { Object.assign(P, { x: level.start.x, z: level.start.z, y: P.eye }); });
   dev.toggle(V, '明るくする', () => F.bright, (v) => { F.bright = v; amb.intensity = v ? 1.6 : 0.11; });
@@ -310,16 +319,17 @@ async function boot(saved) {
   window.__dev = dev;
 
   addEventListener('keydown', (e) => {
-    if (e.code === 'KeyP' && (playing || dev.isOpen())) { dev.setOpen(!dev.isOpen()); return; }
+    if (settingsOpen()) return;
+    if (KB.is(e.code, 'dev') && !e.repeat && (playing || dev.isOpen())) { dev.setOpen(!dev.isOpen()); return; }
     if (!playing) return;
-    if (P.life === 'down') { if ($('retry').style.display !== 'none' && (e.code === 'KeyE' || e.code === 'Space' || e.code === 'KeyR')) life.respawn(); return; }
-    if (P.hiding && (e.code === 'KeyE' || e.code === 'Space')) { exitHide(); return; }
-    if (e.code === 'KeyE' && !e.repeat) { if (focus?.player) holding = true; else interact(); }
-    if (e.code === 'KeyF' && !e.repeat) toggleTorch();
-    if (e.code === 'KeyM' && !e.repeat) cycleMap();
-    if (e.code === 'KeyV') { const m = SND.toggleMute(); toast(m ? '音：OFF' : '音：ON', 1); }
+    if (P.life === 'down') { if ($('retry').style.display !== 'none' && (KB.is(e.code, 'use') || KB.is(e.code, 'exit') || e.code === 'KeyR')) life.respawn(); return; }
+    if (P.hiding && (KB.is(e.code, 'use') || KB.is(e.code, 'exit'))) { exitHide(); return; }
+    if (KB.is(e.code, 'use') && !e.repeat) { if (focus?.player) holding = true; else interact(); }
+    if (KB.is(e.code, 'torch') && !e.repeat) toggleTorch();
+    if (KB.is(e.code, 'map') && !e.repeat) cycleMap();
+    if (KB.is(e.code, 'mute') && !e.repeat) { const m = SND.toggleMute(); toast(m ? '音：OFF' : '音：ON', 1); }
   });
-  addEventListener('keyup', (e) => { if (e.code === 'KeyE') holding = false; });
+  addEventListener('keyup', (e) => { if (KB.is(e.code, 'use')) holding = false; });
   addEventListener('blur', () => { holding = false; });
   // スマホのボタン
   $('fl').addEventListener('pointerdown', (e) => { e.stopPropagation(); toggleTorch(); });
@@ -329,7 +339,7 @@ async function boot(saved) {
   // 左クリック：懐中電灯のオン／オフ（調べるのは E）
   canvas.addEventListener('click', () => {
     if (P.life === 'down' && $('retry').style.display !== 'none') { life.respawn(); return; }
-    if (playing && document.pointerLockElement === canvas && P.life === 'ok') toggleTorch(); });
+    if (playing && document.pointerLockElement === canvas && P.life === 'ok') { if (KB.options.clickTorch) toggleTorch(); else if (P.hiding) exitHide(); else interact(); } });
 
   function findFocus() {
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
@@ -480,10 +490,10 @@ async function boot(saved) {
       life.update(dt);
       focus = (P.hiding || P.life !== 'ok') ? null : findFocus();
       const lb = focus ? focus.label(P) : '';
-      $('prompt').textContent = focus ? (player.touch ? lb : `E${focus.player ? ' 長押し：助け起こす' : '：' + lb}`) : '';
+      $('prompt').textContent = focus ? (player.touch ? lb : `${KB.first('use')}${focus.player ? ' 長押し：助け起こす' : '：' + lb}`) : '';
       $('act').classList.toggle('on', !!focus);
       if (focus) $('act').textContent = focus.player ? '助ける' : lb.startsWith('拾う') ? '拾う' : lb.startsWith('ロッカー') ? '隠れる' : lb.length > 4 ? '調べる' : lb;
-      if (P.hiding) { $('act').textContent = '出る'; $('act').classList.add('on'); $('prompt').textContent = player.touch ? '' : 'E / Space：出る'; }
+      if (P.hiding) { $('act').textContent = '出る'; $('act').classList.add('on'); $('prompt').textContent = player.touch ? '' : `${KB.first('use')} / ${KB.first('exit')}：出る`; }
       const room = mini.draw(P, { hides: F.showHides, friends: others.list().map((f) => ({ x: f.x, z: f.z, fx: f.fx, fz: f.fz, down: f.down, color: PLAYER_COLORS[f.id] || '#888' })) });
       const name = room ? room.name : '廊下';
       if (name !== lastRoom) { lastRoom = name; $('where').textContent = name; if (room && room.type !== 'stairs') toast(name, 1.6); }
@@ -496,7 +506,7 @@ async function boot(saved) {
     requestAnimationFrame(frame);
   }
   frame();
-  window.__game = { P, others, net, reviveFriend, life, exitHide, kage, items, world, interact: () => interact(), drawInv, level, renderer, scene, camera, setPlaying: (v) => { playing = v; document.body.classList.toggle('title', !v); } };
+  window.__game = { torchOn: () => torchOn, P, others, net, reviveFriend, life, exitHide, kage, items, world, interact: () => interact(), drawInv, level, renderer, scene, camera, setPlaying: (v) => { playing = v; document.body.classList.toggle('title', !v); } };
 }
 
 const hot = window.claude?.hot;
