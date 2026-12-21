@@ -1,22 +1,101 @@
-body {
-  margin: 0;
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background: #1e1e2e;
-  color: #eee;
-  font-family: sans-serif;
-}
-
-canvas {
-  background: #11111b;
-  border: 2px solid #555;
-  max-width: 100%;
-  touch-action: none;
-}
-
-.hint {
-  opacity: 0.7;
-}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:#e6e8ee;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}
+#hud{position:fixed;left:10px;top:10px;pointer-events:none}
+#hud.hide #mini{display:none}
+#mini{display:block;border:1px solid #fff3;background:#000a;image-rendering:pixelated;width:min(320px,40vw);height:auto}
+#where{margin-top:4px;font-size:13px;color:#c9cfdb;text-shadow:0 1px 3px #000}
+#cross{position:fixed;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:#fff6;pointer-events:none}
+#prompt{position:fixed;left:50%;top:58%;transform:translateX(-50%);font-size:15px;color:#fff;text-shadow:0 1px 4px #000;pointer-events:none;white-space:nowrap}
+#toast{position:fixed;left:50%;bottom:16%;transform:translateX(-50%);font-size:20px;letter-spacing:.15em;color:#f0e8d8;text-shadow:0 2px 8px #000;opacity:0;transition:opacity .5s;pointer-events:none;text-align:center;max-width:90vw}
+#hint{position:fixed;right:10px;bottom:8px;font-size:12px;color:#aab2c2;text-shadow:0 1px 3px #000;pointer-events:none;text-align:right}
+body.title #hud,body.title #cross,body.title #prompt,body.title #hint,body.title #toast,body.paused #cross,body.paused #prompt{display:none}
+#start{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px;background:radial-gradient(ellipse at 50% 40%,#10141c 0%,#000 70%)}
+body.title #start{display:flex}
+#start h1{font-size:64px;letter-spacing:.4em;text-indent:.4em;margin:0;font-weight:600;color:#e8e2d2;text-shadow:0 0 18px #4a6a9a55}
+#start .sub{margin:-6px 0 6px;color:#8fa0b8;letter-spacing:.3em}
+#start p{margin:0;color:#b8bfcc;font-size:15px;line-height:1.9}
+#start .note{font-size:13px;color:#8a92a0}
+#start .keys{font-size:13px;color:#9aa3b2;margin-top:6px}
+#start b,#paused b{display:inline-block;margin-top:10px;padding:12px 36px;border:1px solid #fff6;border-radius:6px;font-weight:400;cursor:pointer;font-size:17px}
+#start b:hover,#paused b:hover{background:#fff1}
+#hint2{color:#f3d36b!important;font-size:13px!important}
+#paused{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:#000a}
+body.paused #paused{display:flex}
+#paused p{margin:0;font-size:18px;letter-spacing:.2em;color:#ccd}
+/* スマホ（闇夜商店と同じ：左40%で移動、右60%で見回し） */
+.zone{position:fixed;top:0;bottom:0;touch-action:none;display:none}
+#zl{left:0;width:40%}#zr{right:0;width:60%}
+body.touch .zone{display:block}
+body.touch{touch-action:none}
+#stick{position:fixed;width:90px;height:90px;border:2px solid #fff4;border-radius:50%;margin:-45px 0 0 -45px;pointer-events:none;display:none}
+#knob{position:absolute;left:30px;top:30px;width:30px;height:30px;border-radius:50%;background:#fff6}
+.tb{position:fixed;top:14px;width:48px;height:48px;border-radius:50%;border:1px solid #fff5;background:#0008;color:#fff;font-size:20px;display:none;align-items:center;justify-content:center;z-index:5}
+#fl{right:14px}#mp{right:72px;font-size:13px}
+#act{position:fixed;right:24px;bottom:110px;min-width:84px;height:84px;padding:0 10px;border-radius:42px;border:1px solid #fff6;background:#1a2a40cc;color:#fff;font-size:15px;display:none;align-items:center;justify-content:center;z-index:5;opacity:.35}
+#act.on{opacity:1;border-color:#ffd76a}
+body.touch .tb,body.touch #act{display:flex}
+body.touch #hint,body.touch #cross{display:none}
+body.title .tb,body.title #act,body.title .zone{display:none!important}
+#start .sp,body.touch #start .pc{display:none}
+body.touch #start .sp{display:block}
+body.touch #mini{width:min(220px,45vw)}
+body.touch #prompt{top:62%}
+/* 横持ちのスマホなど、高さが低い画面では開始画面を小さくしてスクロールできるように */
+#start{overflow-y:auto;justify-content:flex-start}
+#start>:first-child{margin-top:auto}#start>:last-child{margin-bottom:auto}
+@media (max-height:520px){#start{gap:6px;padding:12px}#start h1{font-size:40px}#start p{font-size:13px;line-height:1.6}#start b{padding:9px 28px;margin-top:4px}}
+/* 開発者モード */
+#dv{position:fixed;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:1px solid #fff4;background:#0008;display:flex;align-items:center;justify-content:center;font-size:18px;z-index:6;cursor:pointer}
+body.touch #dv{right:130px;width:48px;height:48px}
+body.title #dv,body.title #devinfo,body.title .fb{display:none!important}
+#dev{position:fixed;right:10px;top:64px;bottom:10px;width:min(340px,calc(100vw - 20px));overflow-y:auto;background:#0b0e14ee;border:1px solid #fff3;border-radius:8px;padding:10px 12px 14px;z-index:20;display:none;touch-action:pan-y;font-size:14px}
+#dev .dh{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+#dev .dh b{color:#ffd76a;letter-spacing:.1em}
+#dev .dh span{cursor:pointer;padding:8px;color:#ccd}
+#dev h4{margin:10px 0 6px;font-size:12px;color:#8fa0b8;font-weight:600}
+#dev .dg{display:flex;flex-wrap:wrap;gap:6px}
+#dev button{font:inherit;font-size:13px;color:#e6e8ee;background:#1c2330;border:1px solid #fff2;border-radius:6px;padding:8px 10px;min-height:40px;cursor:pointer;text-align:left}
+#dev button:hover{background:#263044}
+#dev button.on{background:#2d4a2f;border-color:#8f8}
+#dev button small{display:block;font-size:11px;color:#9aa3b2;margin-top:2px}
+.fb{position:fixed;right:24px;width:56px;height:56px;border-radius:50%;border:1px solid #fff6;background:#0008;color:#fff;font-size:22px;display:none;align-items:center;justify-content:center;z-index:5}
+#dUp{bottom:270px}#dDn{bottom:206px}
+body.touch.flying .fb{display:flex}
+#devinfo{position:fixed;left:10px;bottom:8px;font:12px ui-monospace,monospace;color:#9fe;text-shadow:0 1px 2px #000;display:none;pointer-events:none}
+body.devopen #prompt,body.devopen #cross{display:none}
+#hurt{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,#0000 30%,#a00c 100%);z-index:4}
+/* 持ち物と電池 */
+#bat{width:120px;height:7px;margin-top:6px;border:1px solid #fff6;border-radius:3px;background:#0009;overflow:hidden}
+#bat i{display:block;height:100%;width:100%;background:#f3d36b}
+#bat.low i{background:#e0533f}
+#inv{display:flex;flex-direction:column;gap:3px;margin-top:6px;font-size:13px}
+#inv span{background:#000a;border:1px solid #fff3;border-radius:4px;padding:2px 8px;width:max-content}
+#inv .key{border-color:#e8c05088;color:#f3e0a0}
+#inv .none{color:#8a92a0;border:none;background:none;padding:0}
+#start b.goal{display:inline;margin:0;padding:0;border:0;color:#f3d36b;font-weight:600;cursor:auto}
+#start b.goal:hover{background:none}
+#win{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(ellipse at 50% 40%,#1a2436 0%,#000 75%);z-index:30;text-align:center}
+body.won #win{display:flex}
+#win h2{font-size:48px;letter-spacing:.3em;text-indent:.3em;margin:0;color:#e8e2d2}
+#win p{margin:0;color:#b8bfcc}
+#win b{margin-top:14px;padding:12px 36px;border:1px solid #fff6;border-radius:6px;font-weight:400;cursor:pointer}
+body.won #hud,body.won #prompt,body.won #cross,body.won .tb,body.won #act,body.won .zone,body.won #dv{display:none!important}
+/* ロッカーの中：すき間から外が見える */
+#hideov{position:fixed;inset:0;pointer-events:none;display:none;z-index:3;
+  background:
+    linear-gradient(#000 0 28%, transparent 28% 72%, #000 72% 100%),
+    repeating-linear-gradient(#000 0 14px, transparent 14px 22px);
+  box-shadow:inset 0 0 120px 60px #000}
+body.hiding #hideov{display:block}
+body.hiding #cross{display:none}
+/* 体力と、倒れたとき */
+#hp{font-size:18px;color:#ff5a6a;letter-spacing:2px;text-shadow:0 1px 3px #000;margin-top:2px}
+#downov{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;pointer-events:none;z-index:8;background:radial-gradient(ellipse at center,#0000 25%,#300a 70%,#000e 100%)}
+body.down #downov{display:flex}
+body.down #view{filter:grayscale(.85) brightness(.7)}
+#downov p{margin:0;color:#e8d8d8;text-shadow:0 2px 6px #000}
+#downmsg{font-size:34px;letter-spacing:.3em;text-indent:.3em;color:#ff8a8a!important}
+#downsub{font-size:15px}
+#retry{display:none;pointer-events:auto;margin-top:12px;padding:12px 30px;border:1px solid #fff6;border-radius:6px;background:#000a;font-weight:400;cursor:pointer;font-size:16px}
+body.down #prompt,body.down #cross,body.down #act{display:none!important}

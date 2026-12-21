@@ -1,0 +1,366 @@
+// 廃校（試作）：起動、描画のループ、画面の表示。
+import * as THREE from '../vendor/three.module.js';
+import { buildLevel } from './level.js';
+import { createPlayer } from './player.js';
+import { createMinimap } from './minimap.js';
+import * as SND from './sound.js';
+import { createDev } from './dev.js';
+import { createKagebo } from './kagebo.js';
+import { createItems } from './items.js';
+import { createLife } from './life.js';
+import { createWorld, snapshotWorld, applyWorld } from './world.js';
+
+const $ = (id) => document.getElementById(id);
+const MAP_URL = 'data/school-1f.json';   // マップを差し替えるときはここ（あとで階ごとに切り替える）
+
+async function boot(saved) {
+  $('go').textContent = '読み込み中…';
+  const map = await (await fetch(MAP_URL)).json();
+
+  const canvas = $('view');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+  const SCALE = 0.5;                          // 半分の解像度で描いて、ドットっぽく見せる
+  const resize = () => {
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * SCALE);
+    renderer.setSize(innerWidth, innerHeight, false);
+    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  };
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x000000);
+  scene.fog = new THREE.FogExp2(0x000000, 0.1);
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 60);
+  scene.add(camera);
+  resize(); addEventListener('resize', resize);
+
+  const amb = new THREE.AmbientLight(0x6070a0, 0.11);   // ほとんど真っ暗
+  scene.add(amb);
+  const fog = scene.fog;
+
+  // 懐中電灯：カメラに付いていて、少し右下から前を照らす
+  const torch = new THREE.SpotLight(0xfff1d6, 14, 22, 0.42, 0.55, 1.4);
+  torch.position.set(0.18, -0.2, 0);
+  const torchTarget = new THREE.Object3D(); torchTarget.position.set(0.05, -0.1, -5);
+  camera.add(torch, torchTarget); torch.target = torchTarget;
+  const glow = new THREE.PointLight(0xffe0b0, 0.25, 2.5, 2);   // 手元のこぼれ光
+  camera.add(glow);
+  let torchOn = true, torchFlick = 0;
+  function toggleTorch() {
+    if (P.hiding) { toast('ロッカーの中では、光がもれてしまう', 1.4); return; }
+    if (!torchOn && P.battery <= 0 && !useBattery()) { toast('電池が切れている', 1.2); return; }
+    torchOn = !torchOn; SND.click();
+  }
+
+  const world = createWorld();          // 全員で共有する状態（扉・怪異・アイテム・クリア）
+  const level = buildLevel(scene, map, world);
+  const player = createPlayer(level, camera, canvas);
+  const mini = createMinimap(level, $('mini'));
+  const P = player.P;
+  // プレイヤー個人の状態（持ち物・電池）。world には入れない
+  Object.assign(P, { id: 'me', inv: [], invMax: 4, battery: 100 });
+  const items = createItems(scene, level, world, map);
+  let startTime = 0;   // はじめて「はじめる」を押した時から数える
+  const kage = createKagebo(scene, level, world);
+  // 怪異から届く出来事（マルチでは、親から全員に届く）
+  function onEvent(ev) {
+    if (ev.type === 'lit') SND.hiss();
+    if (ev.type === 'lurk') SND.whisper(0);
+    if (ev.type === 'touch' && ev.player === 'me') { if (life.damage(1, 'kage')) { SND.sting(); hurt(); } }
+  }
+  // 懐中電灯など、怪異の判定に使うプレイヤーの情報（マルチでは、ほかの人の分もここに並ぶ）
+  const fwdV = new THREE.Vector3();
+  function playersForWorld() {
+    camera.getWorldDirection(fwdV);
+    return [{ id: 'me', x: P.x, y: camera.position.y, z: P.z, fx: fwdV.x, fy: fwdV.y, fz: fwdV.z,
+      torch: torchOn && torch.intensity > 3, range: 12, angle: torch.angle,
+      hidden: !!P.hiding, hideFront: P.hiding?.front, down: P.life !== 'ok' }];
+  }
+  let shake = 0;
+  function hurt() {
+    shake = 0.5;
+    const h = $('hurt'); h.style.transition = 'none'; h.style.opacity = 1;
+    requestAnimationFrame(() => { h.style.transition = 'opacity 1.6s'; h.style.opacity = 0; });
+    if (P.life === 'ok') toast('……影に、触れられた', 2);
+  }
+  // ---- 体力と、倒れたとき ----
+  const drawHp = () => { $('hp').textContent = '♥'.repeat(P.hp) + '♡'.repeat(Math.max(0, P.hpMax - P.hp)); };
+  const life = createLife(P, {
+    onHurt: () => drawHp(),
+    onForceExitHide: () => exitHide(),
+    onDown: () => {
+      drawHp(); SND.fall();
+      document.body.classList.add('down');
+      $('downmsg').textContent = '倒れた……';
+      $('retry').style.display = 'none';
+      if (document.pointerLockElement && !player.touch) {} // 見回しはそのまま
+    },
+    onDownTick: (t, wait, rule) => {
+      if (rule === 'team' && t < wait) $('downsub').textContent = `仲間を待っている……　あと${Math.ceil(wait - t)}秒`;
+      else if (t >= wait) { $('downsub').textContent = player.touch ? '' : 'クリック か E でも、やり直せる'; $('retry').style.display = 'inline-block'; }
+      else $('downsub').textContent = '';
+    },
+    onRespawn: () => {
+      Object.assign(P, { x: level.start.x, z: level.start.z, yaw: Math.PI / 2, pitch: 0, y: P.eye });
+      document.body.classList.remove('down'); drawHp(); SND.rise();
+      toast('……気がつくと、さっきの廊下にいた', 2.5);
+    },
+    onRevive: () => { document.body.classList.remove('down'); drawHp(); SND.rise(); toast('仲間に助け起こされた', 2); },
+  });
+  drawHp();
+  $('retry').addEventListener('click', (e) => { e.stopPropagation(); life.respawn(); });
+  $('retry').addEventListener('pointerdown', (e) => e.stopPropagation());
+
+  // 前回の続き（ページが新しくなったとき用）
+  if (saved && saved.map === MAP_URL && typeof saved.x === 'number') {
+    Object.assign(P, { x: saved.x, z: saved.z, yaw: saved.yaw, pitch: saved.pitch });
+    applyWorld(world, saved.world);
+    if (Array.isArray(saved.inv)) P.inv = saved.inv;
+    if (typeof saved.battery === 'number') P.battery = saved.battery;
+    if (typeof saved.hp === 'number' && saved.hp > 0) P.hp = saved.hp;
+    (saved.seen || []).forEach(i => { mini.seen[i] = 1; });
+    torchOn = saved.torch !== false;
+  }
+  if (!world.items.length) items.placeAll();   // 鍵や電池を、毎回ちがう場所に置く
+  let fresh = false;   // 「もう一度」を押したら、次は最初から
+  window.claude?.hot?.snapshot?.(() => fresh ? {} : ({
+    inv: P.inv, battery: P.battery, hp: P.hp,
+    map: MAP_URL, x: P.x, z: P.z, yaw: P.yaw, pitch: P.pitch, torch: torchOn,
+    seen: [...mini.seen.keys()].filter(i => mini.seen[i]), world: snapshotWorld(world),
+  }));
+
+  // ---- 表示 ----
+  let playing = false, toastT = 0, lastRoom = null, distantT = 25;
+  const toast = (t, sec = 2.2) => { $('toast').textContent = t; $('toast').style.opacity = 1; toastT = sec; };
+  const begin = async () => {
+    SND.initSound();
+    if (!startTime) startTime = performance.now();
+    document.body.classList.remove('title', 'paused');
+    playing = true;
+    if (player.touch) return;
+    try { await canvas.requestPointerLock(); } catch { /* 固定できなくてもドラッグで見回せる */ }
+  };
+  $('go').textContent = saved && saved.x ? 'つづける' : 'はじめる';
+  $('go').onclick = begin;
+  $('pause').onclick = begin;
+  document.addEventListener('pointerlockchange', () => {
+    if (document.pointerLockElement !== canvas && playing && !dev.isOpen()) { playing = false; document.body.classList.add('paused'); }
+  });
+  document.addEventListener('pointerlockerror', () => { $('hint2').textContent = 'マウスを固定できない画面なので、ドラッグで見回してね'; });
+
+  // 調べる（E か 左クリック）
+  let focus = null;
+  function interact() {
+    if (!focus || won) return;
+    const res = focus.act(P) || {};
+    if (res.sound === 'door-open' || res.sound === 'door-close') SND.door(res.sound === 'door-open');
+    else if (res.sound === 'unlock') { SND.unlock(); SND.door(true); }
+    else if (res.sound === 'pickup') SND.pickup();
+    else if (res.sound === 'locked') SND.locked();
+    if (res.msg) toast(res.msg);
+    if (res.escape) win();
+    if (res.hide) enterHide(res.hide);
+    drawInv();
+  }
+  // ---- ロッカーに隠れる ----
+  let torchBeforeHide = true;
+  function enterHide(h) {
+    h.state.occupant = P.id;
+    P.hiding = h; P.yaw = h.yaw; P.pitch = 0;
+    torchBeforeHide = torchOn; torchOn = false;   // 光がもれないように消す
+    h.mesh.visible = false;                         // 自分の入ったロッカーは、内側から見えないように
+    document.body.classList.add('hiding');
+    SND.door(false);
+    toast(player.touch ? '隠れた。「出る」で外へ' : '隠れた。E か Space で外へ', 2);
+  }
+  function exitHide() {
+    const h = P.hiding; if (!h) return;
+    h.state.occupant = null;
+    P.hiding = null; P.x = h.front.x; P.z = h.front.z; P.y = P.eye;
+    h.mesh.visible = true;
+    torchOn = torchBeforeHide && P.battery > 0;
+    document.body.classList.remove('hiding');
+    SND.door(true);
+  }
+  // 持ち物と電池の表示
+  function drawInv() {
+    $('inv').innerHTML = P.inv.map((it) => `<span class="${it.type}">${it.type === 'key' ? '🔑' : '🔋'} ${it.name}</span>`).join('') || '<span class="none">持ち物なし</span>';
+  }
+  drawInv();
+  // 電池：つけている間だけ減る。切れたら、持っている電池に自動で入れかえる
+  function useBattery() {
+    const i = P.inv.findIndex((it) => it.type === 'battery');
+    if (i < 0) return false;
+    P.inv.splice(i, 1); P.battery = 100; drawInv(); SND.click(); toast('電池を入れかえた', 1.5);
+    return true;
+  }
+  // 脱出
+  let won = false;
+  function win() {
+    won = true; playing = false;
+    const sec = Math.round((performance.now() - startTime) / 1000);
+    $('wintime').textContent = `かかった時間　${Math.floor(sec / 60)}分${sec % 60}秒`;
+    document.body.classList.add('won');
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+  $('again').addEventListener('click', () => { fresh = true; location.reload(); });
+  // ---- 開発者モード ----
+  const dev = createDev(document.body, (open) => {
+    document.body.classList.toggle('devopen', open);
+    if (open) { if (document.pointerLockElement) document.exitPointerLock(); }
+    else if (!player.touch && playing) canvas.requestPointerLock?.()?.catch?.(() => {});
+  });
+  const F = dev.flags;
+  F.noFlicker = false; F.infBattery = false; F.showItems = false; F.bright = false; F.noFog = false; F.info = false; F.monsters = true;
+  const G = '動き', V = '見え方', K = '怪異', E = 'イベント', WP = 'ワープ';
+  dev.toggle(G, '壁抜け', () => P.noclip, (v) => { P.noclip = v; });
+  dev.toggle(G, '空を飛ぶ', () => P.fly, (v) => { P.fly = v; document.body.classList.toggle('flying', v); if (!v) P.y = P.eye; },
+    player.touch ? '右下の↑↓で上下' : 'Space で上、C で下');
+  dev.cycle(G, '速さ', ['×1', '×2', '×4'], () => '×' + P.speed, (v) => { P.speed = +v.slice(1); });
+  dev.action(G, 'スタート地点へ戻る', () => { Object.assign(P, { x: level.start.x, z: level.start.z, y: P.eye }); });
+  dev.toggle(V, '明るくする', () => F.bright, (v) => { F.bright = v; amb.intensity = v ? 1.6 : 0.11; });
+  dev.toggle(V, '霧なし', () => F.noFog, (v) => { F.noFog = v; scene.fog = v ? null : fog; });
+  dev.toggle(V, '懐中電灯のちらつきなし', () => F.noFlicker, (v) => { F.noFlicker = v; });
+  dev.action(V, '地図をぜんぶ見せる', () => { mini.seen.fill(1); });
+  dev.toggle(V, '位置と速さの表示', () => F.info, (v) => { F.info = v; $('devinfo').style.display = v ? 'block' : 'none'; });
+  dev.toggle(K, '怪異', () => F.monsters, (v) => { F.monsters = v; }, 'OFF にすると、すべて消える');
+  dev.action(K, '影法師を目の前に出す', () => { F.monsters = true; if (!kage.spawnInFront(camera)) toast('ここには出せない', 1); });
+  dev.cycle(K, '影法師の数', ['0', '1', '3', '5', '8'], () => String(kage.opt.count), (v) => kage.setCount(+v));
+  dev.toggle(K, '影法師を止める', () => kage.opt.frozen, (v) => { kage.opt.frozen = v; });
+  dev.action(K, '影法師をぜんぶ消す', () => kage.clear());
+  const LF = '体力';
+  dev.action(LF, '体力を満タン', () => { life.heal(); drawHp(); });
+  dev.action(LF, '体力を1つ減らす', () => { P.invulnT = 0; if (life.damage(1, 'dev')) { SND.sting(); hurt(); } });
+  dev.toggle(LF, '無敵', () => life.opt.godMode, (v) => { life.opt.godMode = v; });
+  dev.action(LF, '今すぐ倒れる', () => { P.invulnT = 0; life.down(); });
+  dev.action(LF, '仲間に助け起こされる', () => life.revive('dev'), 'マルチの助け起こしの確認用');
+  dev.cycle(LF, '倒れたあと', ['一人用：やり直し', 'マルチ用：仲間を待つ'], () => life.opt.rule === 'team' ? 'マルチ用：仲間を待つ' : '一人用：やり直し', (v) => { life.opt.rule = v.startsWith('マルチ') ? 'team' : 'solo'; });
+  dev.toggle(K, '隠れていても見つかる', () => kage.opt.seeHidden, (v) => { kage.opt.seeHidden = v; }, '隠れる仕組みの確認用');
+  dev.action(WP, 'いちばん近いロッカー', () => {
+    let best = null, bd = 1e9;
+    for (const h of level.hides) { const d = Math.hypot(h.front.x - P.x, h.front.z - P.z); if (d < bd && !h.state.occupant) { bd = d; best = h; } }
+    if (best) { if (P.hiding) exitHide(); Object.assign(P, { x: best.front.x, z: best.front.z, yaw: Math.atan2(best.fx, best.fz) }); }
+  });
+  dev.toggle(V, 'ロッカーの場所を地図に出す', () => F.showHides, (v) => { F.showHides = v; });
+  dev.cycle(E, '廊下の蛍光灯', ['ちらつく', '点けっぱなし', '消す'], () => ({ on: '点けっぱなし', off: '消す' })[level.lamps[0]?.force] || 'ちらつく',
+    (v) => level.lamps.forEach(L => { L.force = v === '点けっぱなし' ? 'on' : v === '消す' ? 'off' : null; }));
+  dev.action(E, '遠くの物音を鳴らす', () => { SND.initSound(); SND.distant(); });
+  dev.action(E, '懐中電灯をちらつかせる', () => { torchFlick = 0.34; F.noFlicker = false; });
+  dev.action(E, '鍵の扉もぜんぶ開ける', () => level.doors.forEach(d => { if (!d.glass) d.target = 1; }));
+  dev.action(E, '扉をぜんぶ閉める', () => level.doors.forEach(d => { d.target = 0; }));
+  const IT = '持ち物';
+  dev.action(IT, '鍵をぜんぶ持つ', () => {
+    for (const it of world.items) if (it.type === 'key' && !it.taken) { it.taken = true; it.holder = 'me'; P.inv.push({ type: it.type, key: it.key, name: it.name, id: it.id }); }
+    drawInv();
+  });
+  dev.action(IT, '電池を満タン', () => { P.battery = 100; });
+  dev.toggle(IT, '電池が減らない', () => F.infBattery, (v) => { F.infBattery = v; });
+  dev.toggle(IT, '落ちている物を光らせる', () => F.showItems, (v) => { F.showItems = v; });
+  dev.action(IT, '持ち物を捨てる', () => { P.inv = []; drawInv(); });
+  dev.action(IT, '落ちている物を置きなおす', () => { items.placeAll(); });
+  dev.action(WP, '玄関の前', () => { Object.assign(P, { x: 25.5, z: 20.6 }); });
+  for (const r of map.rooms) dev.action(WP, r.name, () => {
+    // 部屋の中で、ぶつからない場所を探して移動する
+    for (let rad = 0; rad < 5; rad += 0.5) for (let a = 0; a < 6.28; a += 0.5) {
+      const x = r.x + r.w / 2 + Math.cos(a) * rad, z = r.y + r.h / 2 + Math.sin(a) * rad;
+      if (!player.hits(x, z)) { Object.assign(P, { x, z }); return; }
+    }
+  });
+  $('dv').addEventListener('click', (e) => { e.stopPropagation(); dev.setOpen(!dev.isOpen()); });
+  $('dv').addEventListener('pointerdown', (e) => e.stopPropagation());
+  for (const [id, key] of [['dUp', 'up'], ['dDn', 'down']]) {
+    $(id).addEventListener('pointerdown', (e) => { e.stopPropagation(); P[key] = true; });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(ev, () => { P[key] = false; });
+  }
+  window.__dev = dev;
+
+  addEventListener('keydown', (e) => {
+    if (e.code === 'KeyP' && (playing || dev.isOpen())) { dev.setOpen(!dev.isOpen()); return; }
+    if (!playing) return;
+    if (P.life === 'down') { if ($('retry').style.display !== 'none' && (e.code === 'KeyE' || e.code === 'Space' || e.code === 'KeyR')) life.respawn(); return; }
+    if (P.hiding && (e.code === 'KeyE' || e.code === 'Space')) { exitHide(); return; }
+    if (e.code === 'KeyE') interact();
+    if (e.code === 'KeyF') toggleTorch();
+    if (e.code === 'KeyM') $('hud').classList.toggle('hide');
+    if (e.code === 'KeyV') { const m = SND.toggleMute(); toast(m ? '音：OFF' : '音：ON', 1); }
+  });
+  // スマホのボタン
+  $('fl').addEventListener('pointerdown', (e) => { e.stopPropagation(); toggleTorch(); });
+  $('act').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (P.life === 'down') return; if (P.hiding) exitHide(); else interact(); });
+  $('mp').addEventListener('pointerdown', (e) => { e.stopPropagation(); $('hud').classList.toggle('hide'); });
+  canvas.addEventListener('click', () => {
+    if (P.life === 'down' && $('retry').style.display !== 'none') { life.respawn(); return; }
+    if (playing && document.pointerLockElement === canvas && P.life === 'ok') { if (P.hiding) exitHide(); else interact(); } });
+
+  function findFocus() {
+    const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+    let best = null, bestD = 9;
+    for (const it of [...level.interactables, ...items.interactables()]) {
+      const dx = it.x - P.x, dz = it.z - P.z, d = Math.hypot(dx, dz);
+      if (d > (it.r || 1.7)) continue;
+      if ((dx * fx + dz * fz) / (d || 1) < 0.45) continue;
+      if (d < bestD) { bestD = d; best = it; }
+    }
+    return best;
+  }
+
+  // ---- ループ ----
+  const timer = new THREE.Timer();
+  let fps = 60, heartT = 0;
+  function frame() {
+    timer.update(); const dt = Math.min(timer.getDelta(), 0.05), t = timer.getElapsed();
+    const ev = player.update(dt, playing);
+    if (ev === 'step') SND.step(P.running);
+    level.update(dt, t, camera);
+    // 世界を動かす（マルチでは親だけ）→ 見た目を合わせる（全員）
+    if (!F.monsters || playing || dev.isOpen()) kage.simulate(dt, playersForWorld(), F.monsters).forEach(onEvent);
+    kage.sync(camera, dt);
+    items.sync(camera, t, F.showItems);
+    let near = 99;
+    for (const e of world.enemies) if (!e.dying) near = Math.min(near, Math.hypot(e.x - P.x, e.z - P.z));
+    const kk = { near };
+    // 近くにいると、心臓の音とささやき
+    if (playing && kk.near < 8) {
+      heartT -= dt;
+      if (heartT < 0) { const v = 1 - kk.near / 8; SND.heart(0.3 + v * 0.7); heartT = 1.1 - v * 0.6; if (Math.random() < 0.3) SND.whisper(Math.random() * 2 - 1); }
+    }
+    if (shake > 0) { shake -= dt; camera.position.x += (Math.random() - 0.5) * shake * 0.15; camera.position.y += (Math.random() - 0.5) * shake * 0.1; }
+
+    // 懐中電灯はときどき弱くなる
+    torchFlick -= dt;
+    let k = 1;
+    if (torchFlick < 0) torchFlick = 6 + Math.random() * 14;
+    else if (torchFlick < 0.35 && !F.noFlicker) k = Math.random() < 0.5 ? 0.15 : 0.7;
+    if (torchOn && playing && !F.infBattery) {
+      P.battery -= dt * 100 / 240;   // 満タンで約4分
+      if (P.battery <= 0) { P.battery = 0; if (!useBattery()) { torchOn = false; toast('懐中電灯の電池が切れた……', 2.5); SND.click(); } }
+    }
+    if (P.battery < 20 && torchOn) { k *= 0.45 + P.battery / 40; if (Math.random() < 0.02) k *= 0.2; }   // 電池が少ないと暗く、ちらつく
+    torch.intensity = torchOn ? 14 * k : 0;
+    glow.intensity = torchOn ? 0.25 * k : 0;
+    $('batbar').style.width = P.battery + '%';
+    $('bat').classList.toggle('low', P.battery < 20);
+
+    if (playing) {
+      life.update(dt);
+      focus = (P.hiding || P.life !== 'ok') ? null : findFocus();
+      const lb = focus ? focus.label(P) : '';
+      $('prompt').textContent = focus ? (player.touch ? lb : `E / クリック：${lb}`) : '';
+      $('act').classList.toggle('on', !!focus);
+      if (focus) $('act').textContent = lb.startsWith('拾う') ? '拾う' : lb.startsWith('ロッカー') ? '隠れる' : lb.length > 4 ? '調べる' : lb;
+      if (P.hiding) { $('act').textContent = '出る'; $('act').classList.add('on'); $('prompt').textContent = player.touch ? '' : 'E / Space / クリック：出る'; }
+      const room = mini.draw(P, { hides: F.showHides });
+      const name = room ? room.name : '廊下';
+      if (name !== lastRoom) { lastRoom = name; $('where').textContent = name; if (room && room.type !== 'stairs') toast(name, 1.6); }
+      distantT -= dt;
+      if (distantT < 0) { SND.distant(); distantT = 20 + Math.random() * 40; }
+    }
+    if (F.info) { fps = fps * 0.95 + (1 / Math.max(dt, 1e-3)) * 0.05; $('devinfo').textContent = `x ${P.x.toFixed(1)}  z ${P.z.toFixed(1)}  高さ ${P.y.toFixed(1)}  ${Math.round(fps)} fps`; }
+    if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  frame();
+  window.__game = { P, exitHide, kage, items, world, interact: () => interact(), drawInv, level, renderer, scene, camera, setPlaying: (v) => { playing = v; document.body.classList.toggle('title', !v); } };
+}
+
+const hot = window.claude?.hot;
+if (hot?.ready) hot.ready((d) => boot(d)); else boot(hot?.data ?? {});
