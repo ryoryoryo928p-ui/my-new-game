@@ -9,13 +9,19 @@ import { createKagebo } from './kagebo.js';
 import { createItems } from './items.js';
 import { createLife } from './life.js';
 import { createWorld, snapshotWorld, applyWorld } from './world.js';
+import { runTitle } from './title.js';
+import { STAGES } from './stages.js';
 
 const $ = (id) => document.getElementById(id);
-const MAP_URL = 'data/school-1f.json';   // マップを差し替えるときはここ（あとで階ごとに切り替える）
 
 async function boot(saved) {
-  $('go').textContent = '読み込み中…';
-  const map = await (await fetch(MAP_URL)).json();
+  // タイトル画面で、ソロ／ステージを選ぶ（つづきからなら、前のステージのまま）
+  const canContinue = !!(saved && saved.x && saved.map);
+  const choice = await runTitle({ canContinue });
+  if (choice.mode !== 'continue') saved = {};
+  const stage = choice.stage || STAGES.find(s => s.map === saved.map) || STAGES[0];
+  const MAP_URL = stage.map;
+  const map = await (choice.map || fetch(MAP_URL).then(r => r.json()));
 
   const canvas = $('view');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
@@ -138,8 +144,7 @@ async function boot(saved) {
     if (player.touch) return;
     try { await canvas.requestPointerLock(); } catch { /* 固定できなくてもドラッグで見回せる */ }
   };
-  $('go').textContent = saved && saved.x ? 'つづける' : 'はじめる';
-  $('go').onclick = begin;
+  begin();
   $('pause').onclick = begin;
   document.addEventListener('pointerlockchange', () => {
     if (document.pointerLockElement !== canvas && playing && !dev.isOpen()) { playing = false; document.body.classList.add('paused'); }
