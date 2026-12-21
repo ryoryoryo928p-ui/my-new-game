@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>廃校（試作）</title>
 <meta name="claude:search" content="夜の廃校の1階を一人称で歩き回るローポリ3Dホラーの試作。暗がりから近づく影法師に懐中電灯を当てて消し、鍵と電池を拾って玄関から脱出する。ロッカーに隠れてやり過ごすこともできる。PCはキーボードとマウス、スマホは指で操作する。懐中電灯で暗い教室や廊下、保健室や理科室を照らし、引き戸を開けて探索する。ドット絵の小物と、歩いた所だけ描かれる地図つき。">
-<link rel="stylesheet" href="style.css">
+<!-- stamp:start（tools/stamp.py が書きかえる） -->
+<link rel="stylesheet" href="style.css?v=1222-0311">
+<script type="importmap">{"imports": {"./js/dev.js": "./js/dev.js?v=1222-0311", "./js/items.js": "./js/items.js?v=1222-0311", "./js/kagebo.js": "./js/kagebo.js?v=1222-0311", "./js/level.js": "./js/level.js?v=1222-0311", "./js/life.js": "./js/life.js?v=1222-0311", "./js/main.js": "./js/main.js?v=1222-0311", "./js/minimap.js": "./js/minimap.js?v=1222-0311", "./js/net.js": "./js/net.js?v=1222-0311", "./js/others.js": "./js/others.js?v=1222-0311", "./js/player.js": "./js/player.js?v=1222-0311", "./js/sound.js": "./js/sound.js?v=1222-0311", "./js/sprites.js": "./js/sprites.js?v=1222-0311", "./js/stages.js": "./js/stages.js?v=1222-0311", "./js/tex.js": "./js/tex.js?v=1222-0311", "./js/title.js": "./js/title.js?v=1222-0311", "./js/world.js": "./js/world.js?v=1222-0311", "./vendor/three.core.js": "./vendor/three.core.js?v=1222-0311", "./vendor/three.module.js": "./vendor/three.module.js?v=1222-0311"}}</script>
+<!-- stamp:end -->
 </head>
 <body class="title">
 <canvas id="view"></canvas>
@@ -72,6 +75,7 @@
     <button class="back" data-to="s-menu">もどる</button>
   </div>
   <p id="hint2"></p>
+  <div id="ver">v1222-0311</div>
 </div>
 <div class="zone" id="zl"></div><div class="zone" id="zr"></div>
 <div id="stick"><div id="knob"></div></div>
@@ -80,6 +84,6 @@
 <div id="win"><h2>脱出した</h2><p>外の空気が、つめたい。</p><p id="wintime"></p><b id="again">もう一度</b></div>
 <div id="paused"><p>止めています</p><b id="pause">クリックで再開</b></div>
 <script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=1222-0311"></script>
 </body>
 </html>

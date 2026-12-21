@@ -158,3 +158,4 @@ body.lost #lost{display:flex}
 #s-lobby.host .guest-only{display:none}
 #s-lobby.host #lb-start{display:block}
 @media (max-height:520px){#lb-code{font-size:30px}#s-lobby .lb-body{flex-wrap:nowrap;gap:16px}#lb-players{gap:4px}#lb-players li{padding:5px 10px;font-size:13px}#lb-stages .stage{width:76px;height:70px}#s-lobby .menu.row button{padding:8px 22px;font-size:15px}#s-lobby{gap:8px}}
+#ver{position:absolute;right:10px;bottom:8px;font-size:11px;color:#555c66;letter-spacing:.05em}
