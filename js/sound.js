@@ -51,3 +51,22 @@ export function distant() {
   else burst({ dur: 0.25, freq: 150, vol: 0.08, pan, type: 'lowpass' });                                       // 何かが倒れた
 }
 export function toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.8; return muted; }
+
+// 影法師に光が当たったとき（しゅうっと崩れる音）
+export function hiss() { burst({ dur: 1.1, freq: 3000, slide: -2200, q: 0.8, vol: 0.09 }); burst({ dur: 0.6, freq: 120, vol: 0.12, type: 'lowpass' }); }
+// 触れられたとき
+export function sting() {
+  if (!ac) return;
+  const t = ac.currentTime;
+  for (const f of [233, 247, 370, 523]) {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = f;
+    o.frequency.linearRampToValueAtTime(f * 0.94, t + 1);
+    g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + 1.3);
+  }
+  burst({ dur: 0.5, freq: 800, q: 0.5, vol: 0.25 });
+}
+// 心臓の音（近いほど速く大きく）
+export function heart(v) { burst({ dur: 0.12, freq: 60, vol: 0.35 * v, type: 'lowpass' }); burst({ dur: 0.12, freq: 55, vol: 0.25 * v, type: 'lowpass', delay: 0.18 }); }
+// 囁き（近づいてくるとき）
+export function whisper(pan) { burst({ dur: 0.7, freq: 2400 + Math.random() * 800, slide: -600, q: 4, vol: 0.03, pan }); }

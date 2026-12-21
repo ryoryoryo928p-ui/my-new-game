@@ -64,3 +64,4 @@ body.title #dv,body.title #devinfo,body.title .fb{display:none!important}
 body.touch.flying .fb{display:flex}
 #devinfo{position:fixed;left:10px;bottom:8px;font:12px ui-monospace,monospace;color:#9fe;text-shadow:0 1px 2px #000;display:none;pointer-events:none}
 body.devopen #prompt,body.devopen #cross{display:none}
+#hurt{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,#0000 30%,#a00c 100%);z-index:4}

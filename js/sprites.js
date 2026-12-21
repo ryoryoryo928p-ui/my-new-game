@@ -127,3 +127,17 @@ export function spriteCanvas(def) {
   }));
   return c;
 }
+
+// 影法師（どこにでも出る雑魚。光を当てるとくずれて消える）。A・B・C の3種から、出るたびにランダム。
+// e は暗い中でも光る色（目）。size は1ドットの大きさ（m）。絵は docs/kaii の見本と同じ。
+export const KAGE = [
+  { id: 'A', name: '背の高い影', size: 0.078, speed: 0.9, wobble: false,
+    pal: {k:'#030304',d:'#0c0c12',e:'#f4f4e8',r:'#b0141c',x:'#ff2a2a'},
+    art: ['.....kkkk.....','....kkkkkk....','...kkkkkkkk...','...kkekkkekk..','...kkekkkekk..','...kkkkkkkkk..','...kkrxxxrkk..','...kkkrrrkkk..','....kkkkkkk...','.....kkkkk....','...kkkkkkkkk..','..kkkkkkkkkkk.','.kkkkkkkkkkkkk','.kk.kkkkkkk.kk','.kk.kkkkkkk.kk','.kk.kkkkkkk.kk','.kk.kkkkkkk.kk','.kk.kkkkkkk.kk','.kk..kkkkk..kk','.kk..kkkkk..kk','.kk..kkkkk..kk','.kk..kkkkk..kk','.kk..kk.kk..kk','.kd..kk.kk..dk','kkkk.kk.kk.kkkk','k.k..kk.kk..k.k','k.k..kk.kk..k.k','.....kk.kk.....','.....kk.kk.....','.....kk.kk.....','....kkk.kkk....'] },
+  { id: 'B', name: '揺らめく影', size: 0.075, speed: 1.1, wobble: true,
+    pal: {k:'#040406',d:'#101018',m:'#1c1c26',h:'#000000',r:'#2a2a36',e:'#d8d8cc'},
+    art: ['......mdm......','.....dkkkd.....','....dkkkkkd....','...mkkkkkkkm...','...dkrrrrrkd...','...krhhhhhrk...','...krhehehrk...','...krhhhhhrk...','...dkrrrrrkd...','....mkkkkkm....','...dkkkkkkkd...','..dkkkkkkkkkd..','.mkkkkkkkkkkkm.','.dkkkkkkkkkkkd.','mkkkdkkkkkdkkkm','dkkm.kkkkk.mkkd','kkd..kkkkk..dkk','km...kkkkk...mk','k....dkkkd....k','m....kkkkk....m','.....kkkkk.....','.....dkkkd.....','....mkkkkkm....','....dkkkkkd....','...mkkkkkkkm...','...dkkkkkkkd...','..mkkkkkkkkkm..','..dkdkkkkkdkd..','.m.m.mkkkm.m.m.','m...m..m..m...m'] },
+  { id: 'C', name: '子どもの影', size: 0.06, speed: 1.5, wobble: false,
+    pal: {k:'#030304',d:'#0e0e14',e:'#ff3b3b',w:'#ece6d6'},
+    art: ['....kkkkkk....','...kkkkkkkk...','kkkkkkkkkkkkkk','...kkkkkkkk...','...keekkeek...','...keekkeek...','...kkkkkkkk...','..wkwkwkwkwk..','...wkwkwkwk...','....kkkkkk....','.....kkkk.....','...kkkkkkkk...','..kkkkkkkkkk..','..kkkkkkkkkk..','.kk.kkkkkk.kk.','.kk.kkkkkk.kk.','.kd.kkkkkk.dk.','.k..kkkkkk..k.','....kkkkkk....','....kk..kk....','....kk..kk....','....kk..kk....','...kkk..kkk...'] },
+];

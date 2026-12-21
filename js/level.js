@@ -7,7 +7,7 @@ import { SPRITES, spriteCanvas } from './sprites.js';
 const SOLID = new Set(['#', 'W', 'E', 'S']);
 const DOOR = new Set(['D', 'L']);
 
-export function buildLevel(scene, map) {
+export function buildLevel(scene, map, world) {
   const rows = map.rows, H = rows.length, W = rows[0].length;
   const WH = map.wallHeight || 3;
   const at = (x, y) => (y < 0 || y >= H || x < 0 || x >= W) ? '#' : rows[y][x];
@@ -114,7 +114,7 @@ export function buildLevel(scene, map) {
   scene.add(ceil);
 
   // ---------- 扉 ----------
-  const doors = [];
+  const doors = world.doors, doorViews = [];
   const doorGeo = new THREE.BoxGeometry(1, 2.1, 0.06);
   const interactables = [];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -128,8 +128,10 @@ export function buildLevel(scene, map) {
     mesh.position.set(x + 0.5, hgt / 2, y + 0.5);
     if (!horiz) mesh.rotation.y = Math.PI / 2;
     scene.add(mesh);
-    const d = { x, y, horiz, mesh, locked: c === 'L' || glass, glass, open: 0, target: 0 };
-    doors.push(d);
+    // 扉の状態は world に（全員で共有）、見た目は doorViews に分ける
+    const d = { id: 'door' + x + '_' + y, x, y, locked: c === 'L' || glass, glass, open: 0, target: 0 };
+    world.doors.push(d);
+    doorViews.push({ d, mesh, horiz });
     interactables.push({
       x: x + 0.5, z: y + 0.5, door: d,
       label: () => d.locked ? (d.glass ? '玄関のガラス戸' : '扉') : (d.target ? '閉める' : '開ける'),
@@ -367,12 +369,14 @@ export function buildLevel(scene, map) {
   rows.forEach((row, y) => { const x = row.indexOf('P'); if (x >= 0) start = { x: x + 0.5, z: y + 0.5 }; });
 
   function update(dt, t, camera) {
-    for (const d of doors) {
+    for (const d of doors) {   // 状態を動かす（マルチでは親だけがする）
       if (d.open === d.target) continue;
       d.open += Math.sign(d.target - d.open) * dt * 2.2;
       d.open = Math.max(0, Math.min(1, d.open));
-      const off = d.open * 0.9;
-      if (d.horiz) d.mesh.position.x = d.x + 0.5 + off; else d.mesh.position.z = d.y + 0.5 + off;
+    }
+    for (const v of doorViews) {   // 見た目を状態に合わせる（全員がする）
+      const off = v.d.open * 0.9;
+      if (v.horiz) v.mesh.position.x = v.d.x + 0.5 + off; else v.mesh.position.z = v.d.y + 0.5 + off;
     }
     for (const L of lamps) {   // 不規則にちらつく（force：開発者モードで 'on' / 'off' に固定）
       if (L.force) { L.on = L.force === 'on'; L.pl.intensity = L.on ? 2.2 : 0; L.mesh.material.emissiveIntensity = L.on ? 1.2 : 0; continue; }
