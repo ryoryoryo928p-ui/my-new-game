@@ -45,3 +45,22 @@ body.touch #prompt{top:62%}
 #start{overflow-y:auto;justify-content:flex-start}
 #start>:first-child{margin-top:auto}#start>:last-child{margin-bottom:auto}
 @media (max-height:520px){#start{gap:6px;padding:12px}#start h1{font-size:40px}#start p{font-size:13px;line-height:1.6}#start b{padding:9px 28px;margin-top:4px}}
+/* 開発者モード */
+#dv{position:fixed;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:1px solid #fff4;background:#0008;display:flex;align-items:center;justify-content:center;font-size:18px;z-index:6;cursor:pointer}
+body.touch #dv{right:130px;width:48px;height:48px}
+body.title #dv,body.title #devinfo,body.title .fb{display:none!important}
+#dev{position:fixed;right:10px;top:64px;bottom:10px;width:min(340px,calc(100vw - 20px));overflow-y:auto;background:#0b0e14ee;border:1px solid #fff3;border-radius:8px;padding:10px 12px 14px;z-index:20;display:none;touch-action:pan-y;font-size:14px}
+#dev .dh{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+#dev .dh b{color:#ffd76a;letter-spacing:.1em}
+#dev .dh span{cursor:pointer;padding:8px;color:#ccd}
+#dev h4{margin:10px 0 6px;font-size:12px;color:#8fa0b8;font-weight:600}
+#dev .dg{display:flex;flex-wrap:wrap;gap:6px}
+#dev button{font:inherit;font-size:13px;color:#e6e8ee;background:#1c2330;border:1px solid #fff2;border-radius:6px;padding:8px 10px;min-height:40px;cursor:pointer;text-align:left}
+#dev button:hover{background:#263044}
+#dev button.on{background:#2d4a2f;border-color:#8f8}
+#dev button small{display:block;font-size:11px;color:#9aa3b2;margin-top:2px}
+.fb{position:fixed;right:24px;width:56px;height:56px;border-radius:50%;border:1px solid #fff6;background:#0008;color:#fff;font-size:22px;display:none;align-items:center;justify-content:center;z-index:5}
+#dUp{bottom:270px}#dDn{bottom:206px}
+body.touch.flying .fb{display:flex}
+#devinfo{position:fixed;left:10px;bottom:8px;font:12px ui-monospace,monospace;color:#9fe;text-shadow:0 1px 2px #000;display:none;pointer-events:none}
+body.devopen #prompt,body.devopen #cross{display:none}

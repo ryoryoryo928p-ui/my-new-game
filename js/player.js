@@ -4,6 +4,8 @@ export function createPlayer(level, camera, canvas) {
   const P = {
     x: level.start.x, z: level.start.z, yaw: Math.PI / 2, pitch: 0,
     r: 0.25, eye: 1.55, bob: 0, moving: 0, running: false, stepDist: 0,
+    // 開発者モード用：noclip＝壁抜け、fly＝空を飛ぶ（y＝目の高さ）、speed＝速さの倍率、up/down＝スマホの上下ボタン
+    noclip: false, fly: false, y: 1.55, speed: 1, up: false, down: false,
   };
   const keys = new Set();
   let dragging = false, lastX = 0, lastY = 0;
@@ -78,26 +80,30 @@ export function createPlayer(level, camera, canvas) {
     const len = Math.max(Math.hypot(f, s), (stick.x || stick.y) ? 1 : 0);
     let moved = 0;
     if (len > 0) {
-      const sp = (P.running ? 3.6 : 1.9) * dt / len;
+      const sp = (P.running ? 3.6 : 1.9) * P.speed * dt / len;
       // 前 = (-sin yaw, -cos yaw)、右 = (cos yaw, -sin yaw)
       const dx = (-Math.sin(P.yaw) * f + Math.cos(P.yaw) * s) * sp;
       const dz = (-Math.cos(P.yaw) * f - Math.sin(P.yaw) * s) * sp;
       const ox = P.x, oz = P.z;
-      if (!hits(P.x + dx, P.z)) P.x += dx;
-      if (!hits(P.x, P.z + dz)) P.z += dz;
+      if (P.noclip || !hits(P.x + dx, P.z)) P.x += dx;
+      if (P.noclip || !hits(P.x, P.z + dz)) P.z += dz;
       moved = Math.hypot(P.x - ox, P.z - oz);
     }
     P.moving = moved / Math.max(dt, 1e-4);
     P.stepDist += moved;
     P.bob += moved * (P.running ? 4.2 : 5.2);
     const bobY = Math.sin(P.bob) * (P.running ? 0.05 : 0.03) * Math.min(1, P.moving);
-    camera.position.set(P.x, P.eye + bobY, P.z);
+    if (P.fly) {
+      const v = ((active && keys.has('Space')) || P.up ? 1 : 0) - ((active && keys.has('KeyC')) || P.down ? 1 : 0);
+      P.y = Math.max(0.3, Math.min(40, P.y + v * 3 * P.speed * dt));
+    } else P.y = P.eye;
+    camera.position.set(P.x, P.y + (P.fly ? 0 : bobY), P.z);
     camera.rotation.set(P.pitch, P.yaw, Math.sin(P.bob * 0.5) * 0.004 * Math.min(1, P.moving), 'YXZ');
     // 1歩ぶん進んだら足音
     const stride = P.running ? 0.95 : 0.7;
-    if (P.stepDist > stride) { P.stepDist = 0; return 'step'; }
+    if (P.stepDist > stride) { P.stepDist = 0; return P.fly ? null : 'step'; }
     return null;
   }
 
-  return { P, keys, update, touch };
+  return { P, keys, update, touch, hits };
 }

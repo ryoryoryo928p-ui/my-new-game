@@ -374,7 +374,8 @@ export function buildLevel(scene, map) {
       const off = d.open * 0.9;
       if (d.horiz) d.mesh.position.x = d.x + 0.5 + off; else d.mesh.position.z = d.y + 0.5 + off;
     }
-    for (const L of lamps) {   // 不規則にちらつく
+    for (const L of lamps) {   // 不規則にちらつく（force：開発者モードで 'on' / 'off' に固定）
+      if (L.force) { L.on = L.force === 'on'; L.pl.intensity = L.on ? 2.2 : 0; L.mesh.material.emissiveIntensity = L.on ? 1.2 : 0; continue; }
       L.t -= dt;
       if (L.t <= 0) { L.on = !L.on; L.t = L.on ? 0.05 + Math.random() * (Math.random() < 0.2 ? 2 : 0.25) : 0.04 + Math.random() * (Math.random() < 0.3 ? 3 : 0.2); }
       L.pl.intensity = L.on ? 2.2 : 0;
@@ -383,5 +384,5 @@ export function buildLevel(scene, map) {
     for (const b of billboards) b.rotation.y = Math.atan2(camera.position.x - b.position.x, camera.position.z - b.position.z);
   }
 
-  return { W, H, at, roomAt, blocked, aabbs, interactables, doors, start, update, map };
+  return { W, H, at, roomAt, blocked, aabbs, interactables, doors, lamps, start, update, map };
 }

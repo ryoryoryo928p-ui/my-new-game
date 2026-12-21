@@ -4,6 +4,7 @@ import { buildLevel } from './level.js';
 import { createPlayer } from './player.js';
 import { createMinimap } from './minimap.js';
 import * as SND from './sound.js';
+import { createDev } from './dev.js';
 
 const $ = (id) => document.getElementById(id);
 const MAP_URL = 'data/school-1f.json';   // マップを差し替えるときはここ（あとで階ごとに切り替える）
@@ -27,7 +28,9 @@ async function boot(saved) {
   scene.add(camera);
   resize(); addEventListener('resize', resize);
 
-  scene.add(new THREE.AmbientLight(0x6070a0, 0.11));   // ほとんど真っ暗
+  const amb = new THREE.AmbientLight(0x6070a0, 0.11);   // ほとんど真っ暗
+  scene.add(amb);
+  const fog = scene.fog;
 
   // 懐中電灯：カメラに付いていて、少し右下から前を照らす
   const torch = new THREE.SpotLight(0xfff1d6, 14, 22, 0.42, 0.55, 1.4);
@@ -69,7 +72,7 @@ async function boot(saved) {
   $('go').onclick = begin;
   $('pause').onclick = begin;
   document.addEventListener('pointerlockchange', () => {
-    if (document.pointerLockElement !== canvas && playing) { playing = false; document.body.classList.add('paused'); }
+    if (document.pointerLockElement !== canvas && playing && !dev.isOpen()) { playing = false; document.body.classList.add('paused'); }
   });
   document.addEventListener('pointerlockerror', () => { $('hint2').textContent = 'マウスを固定できない画面なので、ドラッグで見回してね'; });
 
@@ -81,7 +84,49 @@ async function boot(saved) {
     if (res === 'door-open' || res === 'door-close') SND.door(res === 'door-open');
     else { SND.locked(); toast(res); }
   }
+  // ---- 開発者モード ----
+  const dev = createDev(document.body, (open) => {
+    document.body.classList.toggle('devopen', open);
+    if (open) { if (document.pointerLockElement) document.exitPointerLock(); }
+    else if (!player.touch && playing) canvas.requestPointerLock?.()?.catch?.(() => {});
+  });
+  const F = dev.flags;
+  F.noFlicker = false; F.bright = false; F.noFog = false; F.info = false; F.monsters = true;
+  const G = '動き', V = '見え方', K = '怪異', E = 'イベント', WP = 'ワープ';
+  dev.toggle(G, '壁抜け', () => P.noclip, (v) => { P.noclip = v; });
+  dev.toggle(G, '空を飛ぶ', () => P.fly, (v) => { P.fly = v; document.body.classList.toggle('flying', v); if (!v) P.y = P.eye; },
+    player.touch ? '右下の↑↓で上下' : 'Space で上、C で下');
+  dev.cycle(G, '速さ', ['×1', '×2', '×4'], () => '×' + P.speed, (v) => { P.speed = +v.slice(1); });
+  dev.action(G, 'スタート地点へ戻る', () => { Object.assign(P, { x: level.start.x, z: level.start.z, y: P.eye }); });
+  dev.toggle(V, '明るくする', () => F.bright, (v) => { F.bright = v; amb.intensity = v ? 1.6 : 0.11; });
+  dev.toggle(V, '霧なし', () => F.noFog, (v) => { F.noFog = v; scene.fog = v ? null : fog; });
+  dev.toggle(V, '懐中電灯のちらつきなし', () => F.noFlicker, (v) => { F.noFlicker = v; });
+  dev.action(V, '地図をぜんぶ見せる', () => { mini.seen.fill(1); });
+  dev.toggle(V, '位置と速さの表示', () => F.info, (v) => { F.info = v; $('devinfo').style.display = v ? 'block' : 'none'; });
+  dev.toggle(K, '怪異', () => F.monsters, (v) => { F.monsters = v; }, 'まだ怪異はいない。出したら、ここで出す・消すを切りかえる');
+  dev.cycle(E, '廊下の蛍光灯', ['ちらつく', '点けっぱなし', '消す'], () => ({ on: '点けっぱなし', off: '消す' })[level.lamps[0]?.force] || 'ちらつく',
+    (v) => level.lamps.forEach(L => { L.force = v === '点けっぱなし' ? 'on' : v === '消す' ? 'off' : null; }));
+  dev.action(E, '遠くの物音を鳴らす', () => { SND.initSound(); SND.distant(); });
+  dev.action(E, '懐中電灯をちらつかせる', () => { torchFlick = 0.34; F.noFlicker = false; });
+  dev.action(E, '鍵の扉もぜんぶ開ける', () => level.doors.forEach(d => { if (!d.glass) d.target = 1; }));
+  dev.action(E, '扉をぜんぶ閉める', () => level.doors.forEach(d => { d.target = 0; }));
+  for (const r of map.rooms) dev.action(WP, r.name, () => {
+    // 部屋の中で、ぶつからない場所を探して移動する
+    for (let rad = 0; rad < 5; rad += 0.5) for (let a = 0; a < 6.28; a += 0.5) {
+      const x = r.x + r.w / 2 + Math.cos(a) * rad, z = r.y + r.h / 2 + Math.sin(a) * rad;
+      if (!player.hits(x, z)) { Object.assign(P, { x, z }); return; }
+    }
+  });
+  $('dv').addEventListener('click', (e) => { e.stopPropagation(); dev.setOpen(!dev.isOpen()); });
+  $('dv').addEventListener('pointerdown', (e) => e.stopPropagation());
+  for (const [id, key] of [['dUp', 'up'], ['dDn', 'down']]) {
+    $(id).addEventListener('pointerdown', (e) => { e.stopPropagation(); P[key] = true; });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(ev, () => { P[key] = false; });
+  }
+  window.__dev = dev;
+
   addEventListener('keydown', (e) => {
+    if (e.code === 'KeyP' && (playing || dev.isOpen())) { dev.setOpen(!dev.isOpen()); return; }
     if (!playing) return;
     if (e.code === 'KeyE') interact();
     if (e.code === 'KeyF') { torchOn = !torchOn; SND.click(); }
@@ -108,6 +153,7 @@ async function boot(saved) {
 
   // ---- ループ ----
   const timer = new THREE.Timer();
+  let fps = 60;
   function frame() {
     timer.update(); const dt = Math.min(timer.getDelta(), 0.05), t = timer.getElapsed();
     const ev = player.update(dt, playing);
@@ -118,7 +164,7 @@ async function boot(saved) {
     torchFlick -= dt;
     let k = 1;
     if (torchFlick < 0) torchFlick = 6 + Math.random() * 14;
-    else if (torchFlick < 0.35) k = Math.random() < 0.5 ? 0.15 : 0.7;
+    else if (torchFlick < 0.35 && !F.noFlicker) k = Math.random() < 0.5 ? 0.15 : 0.7;
     torch.intensity = torchOn ? 14 * k : 0;
     glow.intensity = torchOn ? 0.25 * k : 0;
 
@@ -133,6 +179,7 @@ async function boot(saved) {
       distantT -= dt;
       if (distantT < 0) { SND.distant(); distantT = 20 + Math.random() * 40; }
     }
+    if (F.info) { fps = fps * 0.95 + (1 / Math.max(dt, 1e-3)) * 0.05; $('devinfo').textContent = `x ${P.x.toFixed(1)}  z ${P.z.toFixed(1)}  高さ ${P.y.toFixed(1)}  ${Math.round(fps)} fps`; }
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
