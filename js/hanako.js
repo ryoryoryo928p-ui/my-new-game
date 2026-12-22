@@ -170,7 +170,7 @@ export function createHanako(scene, level, world, hooks = {}) {
   };
   function sync(cam, t) {
     const h = world.hanako;
-    const showSeal = !!h && h.form === 'sealed', showRoam = !!h && h.form === 'roam' && opt.enabled;
+    const showSeal = !!h && h.form === 'sealed' && world.lurker?.form !== 'walk', showRoam = !!h && h.form === 'roam' && opt.enabled;
     seal.g.visible = showSeal; roam.g.visible = showRoam;
     if (showSeal) {
       seal.g.position.set(SEAL.x, seal.h / 2, SEAL.z);

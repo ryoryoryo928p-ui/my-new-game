@@ -13,7 +13,8 @@ export function createKnock({ send, onClose }) {
   document.body.appendChild(el);
   const pads = [...el.querySelectorAll('.kn-pads button')];
   const step = el.querySelector('.kn-step'), msg = el.querySelector('.kn-msg');
-  let open = false, round = 0, seq = [], pos = 0, input = false, timers = [];
+  const title = el.querySelector('.kn-title');
+  let rescue = false, open = false, round = 0, seq = [], pos = 0, input = false, timers = [];
 
   const later = (ms, fn) => timers.push(setTimeout(fn, ms));
   const stop = () => { timers.forEach(clearTimeout); timers = []; pads.forEach((p) => p.classList.remove('lit')); };
@@ -31,16 +32,18 @@ export function createKnock({ send, onClose }) {
     if (!open || !input) return;
     light(i, 180);
     if (seq[pos] !== i) {
-      input = false; msg.textContent = 'まちがえた……足音が近づいてくる'; send('fail');
+      input = false; msg.textContent = rescue ? 'まちがえた……もう一度' : 'まちがえた……足音が近づいてくる'; send('fail');
       round = 0; later(1600, play); return;
     }
     if (++pos < seq.length) return;
     input = false;
     if (++round < LENGTHS.length) { msg.textContent = '……返事があった。もう一度'; send('round'); later(1000, play); }
-    else { msg.textContent = '扉の向こうが、静かになった'; send('done'); later(900, close); }
+    else { msg.textContent = rescue ? 'かぎの開く音がした' : '扉の向こうが、静かになった'; send('done'); later(900, close); }
   }
-  function show() {
+  // forRescue：閉じ込められた仲間を出すとき（邪魔は入らない）
+  function show(forRescue = false) {
     if (open) return;
+    rescue = forRescue; title.textContent = rescue ? '手前の扉をノックして、仲間を出す' : '三番目の扉をノックする';
     open = true; round = 0; el.classList.add('on'); document.body.classList.add('knocking'); send('start'); play();
   }
   function close() {

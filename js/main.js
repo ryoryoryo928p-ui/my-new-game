@@ -21,6 +21,7 @@ import { loadStageMap } from './floors.js';
 import { cleanName, myName } from './name.js';
 import { createBots } from './bots.js';
 import { createKnock } from './knock.js';
+import { createLurker } from './lurker.js';
 import { ROLES, EFFECT, MISSIONS, strength, freeRole, bump, deal, progress, results, BETRAY, RULE, dealTraitor, watchTraitor, activeTraitor, addLog } from './missions.js';
 import { createOthers, torchShadow, PLAYER_COLORS, PLAYER_NAMES } from './others.js';
 import * as KB from './keys.js';
@@ -119,13 +120,23 @@ async function boot(saved) {
   bots.want = isGuest ? 0 : (choice.bots || 0);
   // ---- 花子さんの封印（3番目の個室をノックするミニゲーム）----
   const stall = { x: hanako.SEAL.x - 1.1, z: hanako.SEAL.z };
-  const knockSpots = () => (world.flags.curse ? [{ x: stall.x, z: stall.z, r: 1.6, label: () => '三番目の扉をノックする（花子さんを封じる）', act: () => ({ knock: true }) }] : []);
+  const lurker = createLurker(scene, level, world);
+  let knockMode = 'seal';
+  const trapped = () => world.lurker?.trapped || [];
+  const knockSpots = () => {
+    if (P.trapped) return [];
+    const list = [];
+    if (world.flags.curse) list.push({ x: stall.x, z: stall.z, r: 1.3, label: () => '三番目の扉をノックする（花子さんを封じる）', act: () => ({ knock: 'seal' }) });
+    if (trapped().length) list.push({ x: lurker.door.x + 0.6, z: lurker.door.z, r: 1.3, label: () => '手前の扉をノックする（仲間を出す）', act: () => ({ knock: 'rescue' }) });
+    return list;
+  };
   const knock = createKnock({
-    send: (r) => { if (isGuest) net.send({ t: 'knock', r }); else hostKnock(r); },
+    send: (r) => { if (isGuest) net.send({ t: 'knock', r, mode: knockMode }); else hostKnock(r, knockMode); },
     onClose: () => { if (!player.touch && playing) canvas.requestPointerLock?.()?.catch?.(() => {}); },
   });
-  function openKnock() { knock.show(); if (document.pointerLockElement) document.exitPointerLock(); }
-  function hostKnock(r) {   // 親：ノックの結果を世界におこなう
+  function openKnock(mode) { knockMode = mode === 'rescue' ? 'rescue' : 'seal'; knock.show(knockMode === 'rescue'); if (document.pointerLockElement) document.exitPointerLock(); }
+  function hostKnock(r, mode) {   // 親：ノックの結果を世界におこなう
+    if (mode === 'rescue') { if (r === 'done' && lurker.release()) onEvent({ type: 'free' }); return; }
     if (!world.flags.curse) return;
     if (r === 'done') { hanako.reset(); onEvent({ type: 'sealed' }); return; }
     hanako.knock(stall, r === 'fail');
@@ -143,6 +154,8 @@ async function boot(saved) {
     if (ev.type === 'lurk') SND.whisper(0);
     if (isHost) net.broadcast({ t: 'ev', ev });
     if (ev.type === 'door') SND.creak();
+    if (ev.type === 'trap') { SND.sting(); if (ev.player !== P.id) toast('仲間が、花子さんにトイレへ連れていかれた！', 4); }
+    if (ev.type === 'free') SND.creak();
     if (ev.type === 'broadcast') { SND.chime(); toast(`キーンコーン……　${ev.name}の廊下で放送が鳴っている`, 3); }
     if (ev.type === 'hanako') { if (isHost || !net) hanako.banish(); }   // 触れたら、しばらく消える（あとで別の場所に出る）
     if (ev.type === 'touch' && ev.player === P.id) {
@@ -171,12 +184,14 @@ async function boot(saved) {
   const fwdV = new THREE.Vector3();
   function playersForWorld() {
     camera.getWorldDirection(fwdV);
-    return [myState(), ...others.list().filter(Boolean)];
+    // 閉じ込められた人と、助けるノック中の人は、怪異から見えない扱いにする
+    return [myState(), ...others.list().filter(Boolean)].map((p) => (p.safe ? { ...p, hidden: true } : p));
   }
   function myState() {
     camera.getWorldDirection(fwdV);
     return { mv: P.life === 'ok' && P.moving > 0.3 ? (P.running ? 2 : 1) : 0, burnRate: 1 + EFFECT.burnBoost * power('light'), bat: P.inv.filter((it) => it.type === 'battery').length, usedBat: !!P.usedBattery, skin: mySkin(), id: P.id, name: myName(), x: P.x, y: camera.position.y, z: P.z, fx: fwdV.x, fy: fwdV.y, fz: fwdV.z,
       torch: torchOn && torch.intensity > 3, range: 12, angle: torch.angle,
+      safe: !!P.trapped || (knock.isOpen() && knockMode === 'rescue'),
       hidden: !!P.hiding || P.life === 'ghost', ghost: P.life === 'ghost', hideFront: P.hiding?.front, down: P.life !== 'ok', hp: P.hp, curse: !!P.curse, tool: P.box?.type || null };
   }
   // ---- 役目と秘密ミッション ----
@@ -414,7 +429,7 @@ async function boot(saved) {
     const res = f.act(P) || {};
     if (res.noise && !isGuest) kage.noise(res.noise.x, res.noise.z, res.noise.r);
     if (res.broadcast) startBroadcast(res.broadcast);
-    if (res.knock) openKnock();
+    if (res.knock) openKnock(res.knock);
     showResult(res);
   }
   // 放送室：スピーカーのある廊下へ、怪異を引きつける（世界を動かす親だけがする。音は全員に届く）
@@ -579,6 +594,7 @@ async function boot(saved) {
   dev.action(TL, 'すべての箱を開ける（中身は出ない）', () => { world.boxes.forEach((b) => { b.open = true; }); });
   dev.action(TL, '箱を置きなおす', () => { boxes.placeAll(net ? net.conns.size + 1 : 1); });
   dev.action(TL, '花子さんを出す（封を解く・すぐ出現）', () => { world.flags.curse = true; world.hanako = { form: 'gone', goneT: 0 }; hanako.spawn(playersForWorld()); });
+  dev.action(TL, '徘徊する花子さんを出す（マルチ用）', () => { F.monsters = true; lurker.appear(playersForWorld()); });
   dev.action(TL, '花子さんを個室にもどす', () => { hanako.reset(); P.curse = false; });
   dev.action(TL, '花子さんをひるませる（6秒）', () => hanako.stun(TUNE.stunSec));
   dev.action(TL, '花子さんの個室へワープ', () => { Object.assign(P, { x: hanako.SEAL.x - 2.2, z: hanako.SEAL.z, yaw: -Math.PI / 2, pitch: 0 }); });
@@ -855,7 +871,7 @@ async function boot(saved) {
       else if (m.t === 'fwd') { if (m.m.t === 'giveres' && m.m.ok) bump(world, m.to, 'gives'); if (m.to === P.id) routeGive(m.m); else net.send(m.to, m.m); }
       else if (m.t === 'tool') { if (m.box && TOOLS[m.box.type] && m.req) { const out = resolveTool(id, m.box, m.req); dispatchTarget(id, out); net.send(id, { t: 'toolres', res: out }); } }
       else if (m.t === 'bye') { heard.delete(id); net.conns.get(id)?.close(); if (net.conns.delete(id)) net.emit('leave', id); }
-      else if (m.t === 'knock') hostKnock(m.r);
+      else if (m.t === 'knock') hostKnock(m.r, m.mode);
       else if (m.t === 'vote') { if (world.vote) world.vote.votes[id] = String(m.to); }
       else if (m.t === 'quit') { if (world.traitor?.id === id) world.traitor.quit = true; }
       else if (m.t === 'drop') items.drop(m.ids, m.x, m.z);
@@ -905,7 +921,17 @@ async function boot(saved) {
   function frame() {
     timer.update(); const dt = Math.min(timer.getDelta(), 0.05), t = timer.getElapsed();
     const ev = player.update(dt, playing && !knock.isOpen());
-    if (knock.isOpen() && (!playing || P.life !== 'ok' || !world.flags.curse || Math.hypot(P.x - stall.x, P.z - stall.z) > 2.6)) knock.close();
+    // 徘徊する花子さんに捕まった・出してもらった（世界の状態に合わせて、自分を動かす）
+    const caught = trapped().includes(P.id);
+    if (caught && !P.trapped) {
+      P.trapped = true; knock.close(); if (P.hiding) exitHide();
+      Object.assign(P, { x: lurker.stall.x, z: lurker.stall.z, yaw: Math.PI / 2, pitch: 0 }); hurt();
+      toast('トイレに閉じ込められた！　仲間に手前の扉をノックしてもらおう', 6);
+    } else if (!caught && P.trapped) {
+      P.trapped = false; Object.assign(P, { x: lurker.door.x, z: lurker.door.z, yaw: Math.PI / 2 }); toast('扉が開いた', 2);
+    }
+    const spot = knockMode === 'rescue' ? lurker.door : stall;
+    if (knock.isOpen() && (!playing || P.life !== 'ok' || !(knockMode === 'rescue' ? trapped().length : world.flags.curse) || Math.hypot(P.x - spot.x, P.z - spot.z) > 2.6)) knock.close();
     if (P.life === 'ghost') { P.x = Math.max(1, Math.min(level.W - 1, P.x)); P.z = Math.max(1, Math.min(level.H - 1, P.z)); }
     if (ev === 'step' && P.life !== 'ghost') SND.step(P.running);
     level.update(dt, t, camera);
@@ -916,6 +942,8 @@ async function boot(saved) {
       kage.simulate(dt, pl, F.monsters).forEach(onEvent);
       if (playing || isHost) hanako.simulate(dt, pl, F.monsters).forEach(onEvent);
       if (playing || isHost) wonders.simulate(dt, pl, F.monsters).forEach(onEvent);
+      // 徘徊する花子さんは、人が2人以上のマルチだけ（呪いの日記が起きている間は出ない）
+      if (net) lurker.simulate(dt, pl.filter((p) => !p.bot && !bots.has(p.id)), F.monsters && net.conns.size > 0 && !world.flags.curse).forEach(onEvent);
     }
     if (P.box && P.box.cd > 0) P.box.cd = Math.max(0, P.box.cd - dt);
     if (!isGuest && (playing || isHost)) {
@@ -934,6 +962,7 @@ async function boot(saved) {
     if (world.flags.cleared && world.results && !won) win();   // だれかが玄関を開けたら、全員で脱出
     kage.sync(camera, dt);
     hanako.sync(camera, t);
+    lurker.sync(camera, t);
     wonders.sync(camera, t, dt, P, toast);
     boxes.sync(camera, t, dt, F.showItems);
     toolHud();
