@@ -141,3 +141,21 @@ export function piano(vol = 1) {
 }
 // 石の足音
 export function stone(vol = 1) { burst({ dur: 0.16, freq: 130, vol: 0.5 * vol, type: 'lowpass' }); burst({ dur: 0.06, freq: 900, q: 3, vol: 0.12 * vol, delay: 0.02 }); }
+// 金次郎像の叫び声「はあっ！」（声の高さを持つ波を、「あ」の響きの帯に通して作る）
+export function shout(vol = 1) {
+  if (!ac) return;
+  const t = ac.currentTime, out = ac.createDynamicsCompressor(), g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, t + 0.06); g.gain.exponentialRampToValueAtTime(1.6 * vol, t + 0.11);
+  g.gain.setValueAtTime(1.6 * vol, t + 0.45); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+  g.connect(out); out.connect(master);
+  for (const [type, mul] of [['sawtooth', 1], ['square', 1.012]]) {
+    const o = ac.createOscillator(); o.type = type;
+    o.frequency.setValueAtTime(190 * mul, t + 0.06); o.frequency.exponentialRampToValueAtTime(330 * mul, t + 0.2); o.frequency.exponentialRampToValueAtTime(150 * mul, t + 0.95);
+    for (const [f, q, v] of [[780, 7, 1], [1180, 9, 0.7], [2600, 10, 0.3]]) {
+      const bp = ac.createBiquadFilter(), k = ac.createGain(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; k.gain.value = v;
+      o.connect(bp); bp.connect(k); k.connect(g);
+    }
+    o.start(t + 0.05); o.stop(t + 1);
+  }
+  burst({ dur: 0.12, freq: 1400, q: 0.7, vol: 0.5 * vol });   // 「は」の息
+}

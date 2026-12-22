@@ -149,6 +149,13 @@ async function boot(saved) {
       if (guardHit(false)) return;
       if (life.damage(1, 'kage')) { SND.sting(); hurt(); knock.close(); }
     }
+    if (ev.type === 'kinshout') {   // 金次郎像が気づいた：どこにいても聞こえる。近いほど大きい
+      const d = level.floorOf(ev.z) === level.floorOf(P.z) ? Math.hypot(ev.x - P.x, ev.z - P.z) : 30;
+      SND.shout(Math.max(0.45, 1 - d / 40));
+      const el = $('shout'); el.textContent = ev.player === P.id ? 'はあっ！！' : 'はあっ！'; el.classList.toggle('far', ev.player !== P.id && d > 12);
+      el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+      if (ev.player === P.id) toast('気づかれた！　止まれ！', 2);
+    }
     if (ev.type === 'kinjiro' && ev.player === P.id) {
       if (life.damage(1, 'kinjiro')) { SND.sting(); hurt(); knock.close(); toast('……金次郎像に、ぶつかられた', 2.5); }
     }

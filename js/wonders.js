@@ -77,7 +77,11 @@ export function createWonders(scene, level, world, kage) {
     const near = players.filter((p) => !p.down && !p.hidden && !String(p.id).startsWith('b') && level.floorOf(p.z) === 0);
     for (const p of near) {
       const d = Math.hypot(p.x - k.x, p.z - k.z);
-      if ((p.mv === 2 && d < T.kinjiro.hearRun) || (p.mv === 1 && d < T.kinjiro.hearWalk)) k.chase = { x: p.x, z: p.z, t: 3 };
+      if ((p.mv === 2 && d < T.kinjiro.hearRun) || (p.mv === 1 && d < T.kinjiro.hearWalk)) {
+        // 気づいた瞬間に叫ぶ（追っている間は、くり返さない）
+        if (!k.chase && world.time - (k.shoutAt ?? -99) > 5) { k.shoutAt = world.time; ev.push({ type: 'kinshout', x: k.x, z: k.z, player: p.id }); }
+        k.chase = { x: p.x, z: p.z, t: 3 };
+      }
       if (p.mv && d < 0.8) { ev.push({ type: 'kinjiro', player: p.id }); world.kinjiro = { form: 'wait', t: T.kinjiro.gone }; return ev; }
     }
     if (k.chase && (k.chase.t -= dt) <= 0) k.chase = null;

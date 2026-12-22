@@ -264,3 +264,10 @@ body.voting #vote{display:flex}body.voting #hud,body.voting #prompt,body.voting 
 /* スキン */
 .skin-view{display:flex;gap:28px}.skin-view canvas{width:96px;height:192px;image-rendering:pixelated;background:#ffffff0d;border:1px solid #fff2;border-radius:6px}
 @media (max-height:620px){.skin-view canvas{width:56px;height:112px}#s-skin .menu button{padding:7px 0}#s-skin .msg{display:none}}
+
+/* 金次郎像の叫び声 */
+#shout{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%);font-size:min(84px,18vw);font-weight:700;color:#ff3b30;text-shadow:0 0 18px #000,0 0 30px #f00;white-space:nowrap;pointer-events:none;opacity:0;z-index:7}
+#shout.far{font-size:min(36px,8vw)}
+#shout.on{animation:shout 1.3s ease-out}
+@keyframes shout{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}10%{opacity:1;transform:translate(-52%,-49%) scale(1.25)}20%{transform:translate(-48%,-51%) scale(1.1)}30%{transform:translate(-51%,-50%) scale(1.15)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.1)}}
+body.title #shout,body.won #shout{display:none}
