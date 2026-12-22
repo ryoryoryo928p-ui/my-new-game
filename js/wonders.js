@@ -10,11 +10,13 @@ import * as SND from './sound.js';
 export const WONDER = {   // 数字は仮。ここだけ直せばよい
   piano: { first: 45, play: 10, every: [50, 90], closed: 120, lure: 18 },
   kinjiro: { first: 60, walk: 0.9, chase: 2.2, hearWalk: 5, hearRun: 11, gone: 25, slain: 180, warn: 9 },
+  // 人体模型：walk は速さ、wake はこの距離に来たら動きだす、rest はぶつかったあと休む秒
+  doll: { walk: 2.2, wake: 6, see: 13, rest: 30, slain: 180, giveUp: 8 },
 };
 
 // 1回のプレイで出る七不思議。ぜんぶ出すと多いので、この中から毎回ランダムに選ぶ
-export const SEVEN = ['piano', 'kinjiro'];   // ピアノ・金次郎像（花子さんは呪いの日記で出るので数えない。石こう像は飾りで毎回いる）
-// いまは候補が2つなので、人数に関係なく両方出す。増えてしぼりたくなったら、例：(players >= 3 ? 3 : 2)
+export const SEVEN = ['piano', 'kinjiro', 'doll'];   // ピアノ・金次郎像・人体模型（花子さんは呪いの日記で出るので数えない。石こう像は飾りで毎回いる）
+// いまは、人数に関係なくぜんぶ出す。増えてしぼりたくなったら、例：(players >= 3 ? 3 : 2)
 export const sevenCount = (players) => SEVEN.length;
 export const rollSeven = (players) => [...SEVEN].sort(() => Math.random() - 0.5).slice(0, sevenCount(players));
 
@@ -33,6 +35,23 @@ export function drawKinjiro(step = 0) {
   rect(g, L, 4, 17, 2, 2); rect(g, L, 14, 17, 2, 2);
   rect(g, D, 6, 22, 3, step ? 6 : 8); rect(g, D, 11, 22, 3, step ? 8 : 6);            // 足
   rect(g, S, 5, step ? 28 : 30, 4, 2); rect(g, S, 11, step ? 30 : 28, 4, 2);
+  return c;
+}
+// 人体模型（18×34）：左半分は肌、右半分は皮がなく、筋肉と内臓が見える。目は片方だけ、まぶたがない
+export function drawDoll(step = 0) {
+  const [c, g] = cv(18, 34);
+  const S = '#d8b79a', S2 = '#b8937a', M = '#a83a32', M2 = '#6e201c', W = '#e8e2d4', K = '#120c0c', O = '#c8787a', L = '#7a2a3a', I = '#c9a05a';
+  rect(g, S, 5, 1, 4, 8); rect(g, M, 9, 1, 4, 8); rect(g, M2, 11, 2, 1, 6);                 // 頭
+  rect(g, K, 6, 4, 2, 1); rect(g, W, 10, 3, 3, 3); rect(g, K, 11, 4, 1, 1);                // 目
+  rect(g, S2, 6, 7, 3, 1); rect(g, W, 9, 7, 3, 1); rect(g, K, 10, 7, 1, 1);                // 口（歯がむき出し）
+  rect(g, S2, 7, 9, 2, 2); rect(g, M2, 9, 9, 2, 2);
+  rect(g, S, 4, 11, 5, 11); rect(g, M2, 9, 11, 5, 11);                                     // 胴
+  for (let y = 12; y < 17; y += 2) rect(g, W, 9, y, 4, 1);                                 // あばら
+  rect(g, O, 10, 13, 2, 3); rect(g, L, 9, 17, 4, 2); rect(g, I, 9, 19, 4, 1); rect(g, O, 10, 20, 3, 1); rect(g, I, 11, 21, 2, 1);
+  rect(g, S, 2, 11, 2, 10); rect(g, S2, 2, 21, 2, 2);                                      // 腕
+  rect(g, M, 14, 11, 2, 10); rect(g, W, 15, 14, 1, 4); rect(g, M2, 14, 21, 2, 2);
+  rect(g, S, 5, 22, 3, step ? 9 : 11); rect(g, M, 10, 22, 3, step ? 11 : 9); rect(g, M2, 11, 23, 1, 7);   // 足
+  rect(g, S2, 4, step ? 31 : 33, 4, 1); rect(g, M2, 10, step ? 33 : 31, 4, 1);
   return c;
 }
 // ピアノの鍵の上に出る、白い手（10×12）
@@ -77,6 +96,7 @@ export function createWonders(scene, level, world, kage) {
       if (world.time >= s.next) play();
       if (playing() && (noiseT -= dt) <= 0) { noiseT = 1; kage.noise(P.x, P.z + 1.5, T.piano.lure); }
     }
+    if (on('doll')) simDoll(dt, players, ev); else if (world.doll) world.doll = null;
     // 金次郎像
     const k = kin();
     if (!on('kinjiro')) { if (k.form === 'walk') world.kinjiro = { form: 'wait', t: 10 }; return ev; }
@@ -104,12 +124,52 @@ export function createWonders(scene, level, world, kage) {
     if (l > 0.01) { k.x += (gx - k.x) / l * step; k.z += (gz - k.z) / l * step; }
     return ev;
   }
-  // 妖刀：目の前の金次郎像を斬る
+  // ---- 人体模型：理科室に立っている。だれも見ていない間だけ、近づいてくる。閉まった扉は開けられない ----
+  const sci = level.map.rooms.find((r) => r.id === 'science');
+  const home = sci ? { x: sci.x + sci.w - 0.9, z: sci.y + sci.h - 1.6 } : null;
+  const doll = () => (world.doll ||= { x: home.x, z: home.z, awake: false, moving: false, rest: 0, lost: 0 });
+  const goHome = (rest) => { world.doll = { x: home.x, z: home.z, awake: false, moving: false, rest, lost: 0 }; };
+  const clear = (a, b) => {   // 間に壁や閉まった扉がないか
+    const d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(d / 0.3);
+    for (let i = 1; i < n; i++) if (level.blocked(Math.floor(a.x + (b.x - a.x) * i / n), Math.floor(a.z + (b.z - a.z) * i / n))) return false;
+    return true;
+  };
+  const watches = (p, m) => {
+    const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz);
+    return d < T.doll.see && level.floorOf(p.z) === level.floorOf(m.z) && (dx * p.fx + dz * p.fz) / (d || 1) > 0.5 && clear(p, m);
+  };
+  let dollPath = null, dollT = 0, dollKey = '';
+  function simDoll(dt, players, ev) {
+    if (!home) return;
+    const m = doll();
+    if (m.rest > 0) { m.rest -= dt; m.moving = false; return; }
+    const people = players.filter((p) => !p.down && !p.hidden && !String(p.id).startsWith('b'));
+    const near = people.filter((p) => level.floorOf(p.z) === level.floorOf(m.z)).map((p) => ({ p, d: Math.hypot(p.x - m.x, p.z - m.z) })).sort((a, b) => a.d - b.d)[0];
+    if (!m.awake) { if (near && near.d < T.doll.wake && clear(m, near.p)) m.awake = true; return; }
+    if (people.some((p) => watches(p, m))) { m.moving = false; return; }   // 見られている間は、ぴたりと止まる
+    m.moving = false;
+    let step = null;
+    if (near) {
+      const key = Math.floor(near.p.x) + ',' + Math.floor(near.p.z);
+      if ((dollT -= dt) <= 0 || dollKey !== key) { dollPath = pather.field(near.p.x, near.p.z); dollT = 0.6; dollKey = key; }
+      const n = pather.next(dollPath, m.x, m.z);
+      if (n) step = { x: n.x + 0.5, z: n.y + 0.5 };
+      else if (Math.floor(m.x) + ',' + Math.floor(m.z) === key) step = near.p;
+    }
+    if (!step) { if ((m.lost += dt) > T.doll.giveUp) goHome(0); return; }   // 道がない（扉が閉まっている）と、元の場所へ
+    m.lost = 0; m.moving = true;
+    const l = Math.hypot(step.x - m.x, step.z - m.z), s = Math.min(l, T.doll.walk * dt);
+    if (l > 0.01) { m.x += (step.x - m.x) / l * s; m.z += (step.z - m.z) / l * s; }
+    if (near.d < 0.8) { ev.push({ type: 'doll', player: near.p.id }); goHome(T.doll.rest); }
+  }
+  // 妖刀：目の前の金次郎像・人体模型を斬る
   function slash(a, range) {
+    const inFront = (o) => { const dx = o.x - a.x, dz = o.z - a.z, d = Math.hypot(dx, dz); return d <= range + 0.5 && (dx * a.fx + dz * a.fz) / (d || 1) >= 0.2; };
+    if (on('doll') && world.doll && inFront(world.doll)) { goHome(T.doll.slain); return '人体模型'; }
     const k = world.kinjiro; if (!k || k.form !== 'walk') return false;
     const dx = k.x - a.x, dz = k.z - a.z, d = Math.hypot(dx, dz);
     if (d > range + 0.5 || (dx * a.fx + dz * a.fz) / (d || 1) < 0.2) return false;
-    world.kinjiro = { form: 'wait', t: T.kinjiro.slain }; return true;
+    world.kinjiro = { form: 'wait', t: T.kinjiro.slain }; return '金次郎像';
   }
   function interactables() {
     if (!P || !playing()) return [];
@@ -126,6 +186,23 @@ export function createWonders(scene, level, world, kage) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.24), new THREE.MeshBasicMaterial({ map: handTex, alphaTest: 0.5, side: THREE.DoubleSide, color: 0xb8bcc8 }));
     m.rotation.set(-Math.PI / 2, 0, -Math.PI / 2); m.position.set(P.x - 0.98, 0.82, P.z + dz); m.visible = false; scene.add(m); return m;
   }) : [];
+  const dollTex = [tex(drawDoll(0)), tex(drawDoll(1))];
+  const dh = 1.75, dollMesh = new THREE.Mesh(new THREE.PlaneGeometry(dh * 18 / 34, dh), new THREE.MeshLambertMaterial({ map: dollTex[0], alphaTest: 0.5, side: THREE.DoubleSide, emissive: 0x1c1212 }));
+  dollMesh.visible = false; scene.add(dollMesh);
+  let rattleT = 0, dollSaid = false;
+  function syncDoll(cam, t, dt, me, say) {
+    const m = world.doll;
+    dollMesh.visible = !!m && on('doll');
+    if (!dollMesh.visible) return;
+    const f = m.moving ? Math.floor(t * 6) % 2 : 0;
+    dollMesh.material.map = dollTex[f];
+    dollMesh.position.set(m.x, dh / 2, m.z);
+    dollMesh.rotation.y = Math.atan2(cam.position.x - m.x, cam.position.z - m.z);
+    const d = Math.hypot(m.x - me.x, m.z - me.z), same = level.floorOf(me.z) === level.floorOf(m.z);
+    if (m.moving && same && d < 12 && (rattleT -= dt) <= 0) { rattleT = 0.22; SND.stone(Math.max(0.08, 0.5 - d / 24)); }
+    if (m.awake && same && d < 6 && !dollSaid) { dollSaid = true; say('人体模型が、さっきと違う場所にある気がする……', 3.5); }
+    if (!m.awake) dollSaid = false;
+  }
   let phraseT = 0, stepT = 0, warned = false;
   const seen = { x: 0, z: 0, on: false };
   // me：自分の状態。say：画面に出す文
@@ -140,6 +217,7 @@ export function createWonders(scene, level, world, kage) {
         if (!warned) { say('……どこかで、ピアノが鳴っている', 3); warned = true; }
       }
     } else { phraseT = 0; warned = false; }
+    syncDoll(cam, t, dt, me, say);
     const k = world.kinjiro, walking = k?.form === 'walk' && on('kinjiro');
     body.visible = walking;
     if (!walking) { seen.on = false; return; }

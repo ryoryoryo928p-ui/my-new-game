@@ -156,6 +156,9 @@ async function boot(saved) {
       el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
       if (ev.player === P.id) toast('気づかれた！　止まれ！', 2);
     }
+    if (ev.type === 'doll' && ev.player === P.id) {
+      if (life.damage(1, 'doll')) { SND.sting(); hurt(); knock.close(); toast('……人体模型に、つかまれた', 2.5); }
+    }
     if (ev.type === 'kinjiro' && ev.player === P.id) {
       if (life.damage(1, 'kinjiro')) { SND.sting(); hurt(); knock.close(); toast('……金次郎像に、ぶつかられた', 2.5); }
     }
@@ -543,6 +546,8 @@ async function boot(saved) {
   const hasSeven = (name) => (world.seven || []).includes(name);
   dev.toggle(K, '二宮金次郎像', () => hasSeven('kinjiro'), (v) => setSeven('kinjiro', v));
   dev.action(K, '金次郎像を目の前に出す', () => { F.monsters = true; setSeven('kinjiro', true); const x = P.x - Math.sin(P.yaw) * 5, z = P.z - Math.cos(P.yaw) * 5; if (level.floorOf(z) !== 0 || level.blocked(Math.floor(x), Math.floor(z))) { toast('1階の、前が5mあいている所で使ってね', 2); return; } wonders.appear([], { x, z }); });
+  dev.toggle(K, '人体模型', () => hasSeven('doll'), (v) => setSeven('doll', v));
+  dev.action(K, '人体模型を後ろに出す', () => { const x = P.x + Math.sin(P.yaw) * 4, z = P.z + Math.cos(P.yaw) * 4; if (level.blocked(Math.floor(x), Math.floor(z))) { toast('後ろが4mあいている所で使ってね', 2); return; } F.monsters = true; setSeven('doll', true); world.doll = { x, z, awake: true, moving: false, rest: 0, lost: 0 }; });
   dev.toggle(K, '勝手に鳴るピアノ', () => hasSeven('piano'), (v) => { setSeven('piano', v); if (!v && world.piano) world.piano.until = 0; });
   dev.action(E, 'ピアノを鳴らす', () => { F.monsters = true; setSeven('piano', true); wonders.play(); });
   const LF = '体力';
@@ -779,7 +784,7 @@ async function boot(saved) {
         let stunned = false;
         if (h?.form === 'roam') { const dx = h.x - a.x, dz = h.z - a.z, d = Math.hypot(dx, dz); if (d < TUNE.katanaRange + 0.5 && (dx * a.fx + dz * a.fz) / (d || 1) > 0.2) { hanako.stun(TUNE.stunSec); stunned = true; } }
         const cut = wonders.slash(a, TUNE.katanaRange);
-        out.msg = cut ? '妖刀が、金次郎像を斬った。しばらくは出てこない' : stunned ? '妖刀が花子さんをひるませた！　逃げろ！' : n ? `妖刀で${n}体を斬った` : '妖刀を振った……（なにもいない）';
+        out.msg = cut ? `妖刀が、${cut}を斬った。しばらくは出てこない` : stunned ? '妖刀が花子さんをひるませた！　逃げろ！' : n ? `妖刀で${n}体を斬った` : '妖刀を振った……（なにもいない）';
         break;
       }
       case 'medkit': {
