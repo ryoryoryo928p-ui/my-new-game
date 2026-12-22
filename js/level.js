@@ -78,7 +78,7 @@ export function buildLevel(scene, map, world) {
   }
   const noItem = [];   // 鍵・電池・箱を置かない場所（中に入れない個室など）
   const statues = [];   // 図工室の石こう像の頭
-  const landmarks = {};   // 目印の場所（花子さんの個室など）
+  const landmarks = { cover: [] };   // 目印の場所（花子さんの個室など）
   const aabbs = [];   // 家具の当たり判定（床から見た四角）
   function solid(x0, z0, x1, z1) { aabbs.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1) }); }
 
@@ -433,8 +433,8 @@ export function buildLevel(scene, map, world) {
         solid(px - 1.8, pz - 0.95, px + 0.75, pz + 0.95);
         landmarks.piano = { x: px, z: pz };
         // いすと譜面台（いくつか倒れている）
-        for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
-          const x = x0 + 6.5 + i * 2, z = z0 + 1.5 + j * 2, fall = R() < 0.25;
+        for (let i = 0; i < 4; i++) for (const [j, dz] of [2.2, 3.8, 7.4].entries()) {
+          const x = x0 + 6.5 + i * 2, z = z0 + dz, fall = R() < 0.25;
           if (fall) { box(M.deskTop, x, 0.2, z, 0.04, 0.38, 0.38, R()); box(M.metal, x + 0.2, 0.03, z, 0.4, 0.03, 0.03, R()); }
           else {
             box(M.deskTop, x, 0.42, z, 0.38, 0.03, 0.38); box(M.deskTop, x + 0.19, 0.68, z, 0.03, 0.35, 0.36);
@@ -443,6 +443,14 @@ export function buildLevel(scene, map, world) {
           }
           solid(x - 0.22, z - 0.22, x + 0.22, z + 0.22);
         }
+        // 背の高い楽器棚：肖像画の目から、かくれられる
+        for (const [ax, az, len] of [[x0 + 3.2, z0 + 5.6, 2.6], [x0 + 8.4, z0 + 5.6, 2.6], [x0 + 13, z0 + 5.6, 1.8], [x0 + 5.8, z0 + 9.2, 2.6], [x0 + 11.2, z0 + 9.2, 2.6]]) {
+          box(M.darkWood, ax, 1.1, az, len, 2.2, 0.6);
+          for (let k = 0; k < 3; k++) box(M.metal, ax - len / 2 + 0.4 + k * (len - 0.8) / 2, 1.2, az + 0.32, 0.12, 0.7 + k * 0.2, 0.03);
+          solid(ax - len / 2, az - 0.3, ax + len / 2, az + 0.3);
+          landmarks.cover.push({ x0: ax - len / 2, z0: az - 0.3, x1: ax + len / 2, z1: az + 0.3 });
+        }
+        landmarks.portrait = { x: x0 + 8, z: z0 + 0.04 };
         for (let k = 0; k < 5; k++) {            // うしろの壁の肖像画
           const m = new THREE.Mesh(new THREE.PlaneGeometry(0.64, 0.8), lam({ map: T.toTex(T.portraitCanvas(k + 1)) }));
           m.position.set(x1 - 0.02, 1.95, z0 + 2.2 + k * 1.15); m.rotation.y = -Math.PI / 2; scene.add(m);
@@ -460,6 +468,12 @@ export function buildLevel(scene, map, world) {
         }
         box(M.black, x1 - 0.35, 0.95, z0 + 3.4, 0.6, 1.9, 1.6); solid(x1 - 0.65, z0 + 2.6, x1, z0 + 4.2);     // 機械のラック
         for (let k = 0; k < 6; k++) box(M.metal, x1 - 0.66, 0.35 + k * 0.27, z0 + 3.4, 0.03, 0.2, 1.4);
+        // レコード棚と、積んだ機材
+        for (const [ax, az] of [[x0 + 1.6, z0 + 6], [x1 - 1.6, z0 + 8.6]]) {
+          box(M.darkWood, ax, 1.0, az, 2.4, 2.0, 0.6); solid(ax - 1.2, az - 0.3, ax + 1.2, az + 0.3);
+          for (let k = 0; k < 10; k++) box([M.red, M.white, M.black][k % 3], ax - 1 + k * 0.22, 1.45, az + 0.31, 0.16, 0.34, 0.02);
+        }
+        box(M.cardboard, x0 + 0.6, 0.35, z0 + 9.6, 0.7, 0.7, 0.7, 0.3); solid(x0 + 0.25, z0 + 9.25, x0 + 0.95, z0 + 9.95);
         box(M.onAir, cx, 2.45, z0 + 0.06, 0.9, 0.28, 0.08);
         box(M.brown, cx, 0.45, z0 + 1.9, 0.45, 0.08, 0.45); box(M.metal, cx, 0.22, z0 + 1.9, 0.06, 0.44, 0.06); solid(cx - 0.22, z0 + 1.68, cx + 0.22, z0 + 2.12);
         for (const [side, name, mx] of [['west', '西側', cx - 1.4], ['east', '東側', cx + 1.4]]) {
@@ -479,7 +493,7 @@ export function buildLevel(scene, map, world) {
       }
       case 'art': {
         // 作業台と丸いす（絵の具がこぼれている）
-        for (const z of [z0 + 3, z0 + 5.4]) {
+        for (const z of [z0 + 3, z0 + 5.4, z0 + 9]) {
           box(M.darkWood, cx, 0.66, z, 2, 0.08, 0.9);
           for (const [dx, dz] of [[-0.9, -0.36], [0.9, -0.36], [-0.9, 0.36], [0.9, 0.36]]) box(M.darkWood, cx + dx, 0.31, z + dz, 0.08, 0.62, 0.08);
           solid(cx - 1, z - 0.45, cx + 1, z + 0.45);
@@ -489,12 +503,14 @@ export function buildLevel(scene, map, world) {
         }
         // イーゼルと描きかけの絵（顔だけ、黒くぬりつぶされている）
         for (const [ex, ry] of [[x0 + 0.9, 0.35], [x0 + 2.4, -0.2]]) {
-          const z = z0 + 1.1;
+          const z = z0 + 0.5;
           for (const dx of [-0.28, 0.28]) box(M.brown, ex + dx, 0.7, z, 0.05, 1.4, 0.05, ry);
           box(M.white, ex, 1.15, z + 0.05, 0.7, 0.85, 0.04, ry);
           box(M.partition, ex, 0.92, z + 0.08, 0.4, 0.3, 0.01, ry); box(M.black, ex, 1.27, z + 0.085, 0.26, 0.3, 0.01, ry);
           solid(ex - 0.35, z - 0.15, ex + 0.35, z + 0.15);
         }
+        // 画板の棚
+        box(M.darkWood, x1 - 1.1, 1.0, z0 + 7.6, 2.0, 2.0, 0.4); solid(x1 - 2.1, z0 + 7.4, x1 - 0.1, z0 + 7.8);
         // 流し（西のかべ）
         box(M.white, x0 + 0.3, 0.75, z0 + 3.4, 0.55, 0.22, 1.8); box(M.metal, x0 + 0.3, 0.32, z0 + 3.4, 0.4, 0.64, 1.6);
         box(M.metal, x0 + 0.12, 1.05, z0 + 3.4, 0.06, 0.3, 0.06); box(M.red, x0 + 0.34, 0.87, z0 + 3.0, 0.2, 0.01, 0.3, 0.4);
@@ -521,7 +537,7 @@ export function buildLevel(scene, map, world) {
   // ---------- 廊下：掲示板・蛍光灯 ----------
   for (let x = 2; x < W - 2; x += 1) {
     // 北の壁（y=9 の行）で、扉でないところに掲示板
-    for (const [wy, face] of floors.flatMap((f) => [[f.y0 + 9, 1], [f.y0 + 13, -1]])) {
+    for (const [wy, face] of floors.flatMap((f) => [[f.y0 + f.corridor[0], 1], [f.y0 + f.corridor[1], -1]])) {
       if (at(x, wy) !== '#' || at(x - 1, wy) !== '#' || at(x + 1, wy) !== '#') continue;
       if (at(x, wy + face) !== '.' && at(x, wy + face) !== 'P') continue;
       if ((x * 5 + wy) % 4 !== 0) continue;
@@ -533,7 +549,7 @@ export function buildLevel(scene, map, world) {
   }
   const lamps = [];
   for (let x = 4; x < W - 3; x += 5) {
-    for (const f of floors) box(M.lamp, x, WH - 0.04, f.y0 + 11.5, 1.2, 0.06, 0.18);
+    for (const f of floors) box(M.lamp, x, WH - 0.04, f.y0 + f.corridor[0] + 2.5, 1.2, 0.06, 0.18);
   }
   for (const r of map.rooms) if (r.type !== 'stairs') box(M.lamp, r.x + r.w / 2, WH - 0.04, r.y + r.h / 2, 1.2, 0.06, 0.18);
 

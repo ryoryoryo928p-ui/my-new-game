@@ -10,12 +10,15 @@ import * as SND from './sound.js';
 export const WONDER = {   // 数字は仮。ここだけ直せばよい
   piano: { first: 45, play: 10, every: [50, 90], closed: 120, lure: 18 },
   kinjiro: { first: 60, walk: 0.9, chase: 2.2, hearWalk: 5, hearRun: 11, gone: 25, slain: 180, warn: 9 },
+  // 肖像画：ピアノが静かな間だけ目をさます。after はピアノがやんでから目をさますまで、tell は見つめられて影法師にばれるまでの秒、
+  //         turn は視点を引っぱる速さ（ラジアン毎秒）、hold は引っぱりきったあと動かせる幅、lure は影法師が寄ってくる距離
+  portrait: { after: 4, tell: 3, turn: 5, hold: 0.12, see: 20, lure: 30 },
   // 人体模型：walk は速さ、wake はこの距離に来たら動きだす、rest はぶつかったあと休む秒
   doll: { walk: 2.2, wake: 6, see: 13, rest: 30, slain: 180, giveUp: 8 },
 };
 
 // 1回のプレイで出る七不思議。ぜんぶ出すと多いので、この中から毎回ランダムに選ぶ
-export const SEVEN = ['piano', 'kinjiro', 'doll'];   // ピアノ・金次郎像・人体模型（花子さんは呪いの日記で出るので数えない。石こう像は飾りで毎回いる）
+export const SEVEN = ['piano', 'kinjiro', 'doll', 'portrait'];   // ピアノ・金次郎像・人体模型・肖像画（花子さんは呪いの日記で出るので数えない。石こう像は飾りで毎回いる）
 // いまは、人数に関係なくぜんぶ出す。増えてしぼりたくなったら、例：(players >= 3 ? 3 : 2)
 export const sevenCount = (players) => SEVEN.length;
 export const rollSeven = (players) => [...SEVEN].sort(() => Math.random() - 0.5).slice(0, sevenCount(players));
@@ -52,6 +55,21 @@ export function drawDoll(step = 0) {
   rect(g, M, 14, 11, 2, 10); rect(g, W, 15, 14, 1, 4); rect(g, M2, 14, 21, 2, 2);
   rect(g, S, 5, 22, 3, step ? 9 : 11); rect(g, M, 10, 22, 3, step ? 11 : 9); rect(g, M2, 11, 23, 1, 7);   // 足
   rect(g, S2, 4, step ? 31 : 33, 4, 1); rect(g, M2, 10, step ? 33 : 31, 4, 1);
+  return c;
+}
+// 音楽室の肖像画（22×28）。look：黒目の向き（-1 左・0 正面・1 右）、null は眠っている（目を閉じている）
+export function drawPortrait(look = null) {
+  const [c, g] = cv(22, 28);
+  rect(g, '#b08a3a', 0, 0, 22, 28); rect(g, '#6a5020', 1, 1, 20, 26); rect(g, '#1e1914', 2, 2, 18, 24);
+  rect(g, '#8a8a90', 5, 4, 12, 13); rect(g, '#6c6c74', 4, 8, 2, 11); rect(g, '#6c6c74', 16, 8, 2, 11);   // 白いかつら
+  rect(g, '#c8b090', 7, 7, 8, 11); rect(g, '#a89070', 10, 11, 2, 3);
+  rect(g, '#14161a', 5, 19, 12, 7); rect(g, '#e8e0d0', 9, 19, 4, 4);                                        // 服とえり
+  if (look === null) { rect(g, '#5a4636', 8, 10, 2, 1); rect(g, '#5a4636', 12, 10, 2, 1); rect(g, '#7a4a40', 9, 15, 4, 1); }
+  else {
+    rect(g, '#f4f0e6', 7, 9, 3, 3); rect(g, '#f4f0e6', 12, 9, 3, 3);
+    rect(g, '#c01020', 8 + look, 10, 1, 2); rect(g, '#c01020', 13 + look, 10, 1, 2);
+    rect(g, '#3a0c10', 9, 15, 4, 2);
+  }
   return c;
 }
 // ピアノの鍵の上に出る、白い手（10×12）
@@ -97,6 +115,7 @@ export function createWonders(scene, level, world, kage) {
       if (playing() && (noiseT -= dt) <= 0) { noiseT = 1; kage.noise(P.x, P.z + 1.5, T.piano.lure); }
     }
     if (on('doll')) simDoll(dt, players, ev); else if (world.doll) world.doll = null;
+    if (on('portrait')) simPortrait(dt, players, ev);
     // 金次郎像
     const k = kin();
     if (!on('kinjiro')) { if (k.form === 'walk') world.kinjiro = { form: 'wait', t: 10 }; return ev; }
@@ -123,6 +142,37 @@ export function createWonders(scene, level, world, kage) {
     const step = Math.min(l, (k.chase ? T.kinjiro.chase : T.kinjiro.walk) * dt);
     if (l > 0.01) { k.x += (gx - k.x) / l * step; k.z += (gz - k.z) / l * step; }
     return ev;
+  }
+  // ---- 肖像画：音楽室の中で、絵が見える所にいると視点が絵に引っぱられる。見つめ続けると影法師にばれる ----
+  const Q = level.landmarks.portrait, room = level.map.rooms.find((r) => r.id === 'music');
+  const awake = () => !!Q && on('portrait') && !playing() && world.time - (world.piano?.until || 0) > T.portrait.after;
+  function seenBy(p) {   // 絵からこの人が見えるか
+    if (!Q || !room || p.hidden || p.down) return false;
+    if (p.x < room.x || p.x > room.x + room.w || p.z < room.y || p.z > room.y + room.h) return false;
+    const dx = p.x - Q.x, dz = p.z - Q.z, d = Math.hypot(dx, dz), n = Math.ceil(d / 0.2);
+    if (d > T.portrait.see) return false;
+    for (let i = 1; i < n; i++) { const x = Q.x + dx * i / n, z = Q.z + dz * i / n; if (level.landmarks.cover.some((b) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1)) return false; }
+    return true;
+  }
+  const stared = {};
+  function simPortrait(dt, players, ev) {
+    for (const p of players) {
+      if (String(p.id).startsWith('b')) continue;
+      stared[p.id] = awake() && seenBy(p) ? (stared[p.id] || 0) + dt : 0;
+      if (stared[p.id] >= T.portrait.tell) { stared[p.id] = 0; kage.noise(p.x, p.z, T.portrait.lure); ev.push({ type: 'gaze', player: p.id }); }
+    }
+  }
+  // 自分の視点の引っぱり（それぞれの画面で）。操作しても、絵の方へ戻される
+  let held = false;
+  function gaze(dt, me) {
+    const now = awake() && seenBy({ x: me.x, z: me.z, hidden: !!me.hiding || me.life === 'ghost', down: me.life !== 'ok' });
+    const first = now && !held; held = now;
+    if (!now) return null;
+    const dx = Q.x - me.x, dz = Q.z - me.z, yaw = Math.atan2(-dx, -dz), pitch = Math.atan2(0.2, Math.hypot(dx, dz));
+    const diff = Math.atan2(Math.sin(yaw - me.yaw), Math.cos(yaw - me.yaw)), max = T.portrait.turn * dt;
+    me.yaw += Math.sign(diff) * Math.min(Math.abs(diff), max);
+    me.pitch += (pitch - me.pitch) * Math.min(1, dt * 6);
+    return { first };
   }
   // ---- 人体模型：理科室に立っている。だれも見ていない間だけ、近づいてくる。閉まった扉は開けられない ----
   const sci = level.map.rooms.find((r) => r.id === 'science');
@@ -186,6 +236,15 @@ export function createWonders(scene, level, world, kage) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.24), new THREE.MeshBasicMaterial({ map: handTex, alphaTest: 0.5, side: THREE.DoubleSide, color: 0xb8bcc8 }));
     m.rotation.set(-Math.PI / 2, 0, -Math.PI / 2); m.position.set(P.x - 0.98, 0.82, P.z + dz); m.visible = false; scene.add(m); return m;
   }) : [];
+  const faceTex = new Map([null, -1, 0, 1].map((v) => [v, tex(drawPortrait(v))]));
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.4), new THREE.MeshLambertMaterial({ map: faceTex.get(null), emissive: 0x141010 }));
+  face.visible = !!Q; if (Q) face.position.set(Q.x, 1.8, Q.z); scene.add(face);
+  function syncPortrait(me) {
+    if (!Q) return;
+    const look = awake() ? (me.x < Q.x - 1.2 ? -1 : me.x > Q.x + 1.2 ? 1 : 0) : null;
+    face.material.map = faceTex.get(look);
+    face.material.emissive.setHex(look === null ? 0x141010 : 0x4a3434);
+  }
   const dollTex = [tex(drawDoll(0)), tex(drawDoll(1))];
   const dh = 1.75, dollMesh = new THREE.Mesh(new THREE.PlaneGeometry(dh * 18 / 34, dh), new THREE.MeshLambertMaterial({ map: dollTex[0], alphaTest: 0.5, side: THREE.DoubleSide, emissive: 0x1c1212 }));
   dollMesh.visible = false; scene.add(dollMesh);
@@ -218,6 +277,7 @@ export function createWonders(scene, level, world, kage) {
       }
     } else { phraseT = 0; warned = false; }
     syncDoll(cam, t, dt, me, say);
+    syncPortrait(me);
     const k = world.kinjiro, walking = k?.form === 'walk' && on('kinjiro');
     body.visible = walking;
     if (!walking) { seen.on = false; return; }
@@ -233,5 +293,5 @@ export function createWonders(scene, level, world, kage) {
       if (d < T.kinjiro.warn && !seen.warn) { seen.warn = true; say('ゴトン……ゴトン……　近くに何かいる。止まっていれば、気づかれない', 4); }
     }
   }
-  return { simulate, sync, interactables, slash, play, appear };
+  return { simulate, sync, interactables, slash, play, appear, gaze };
 }

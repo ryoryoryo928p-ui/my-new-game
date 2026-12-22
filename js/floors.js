@@ -17,7 +17,7 @@ export function mergeFloors(list) {
   list.forEach((m, i) => {
     if (i) for (let k = 0; k < GAP; k++) out.rows.push('#'.repeat(W));
     const y0 = out.rows.length;
-    out.floors.push({ label: m.label || `${i + 1}階`, y0, h: m.rows.length });
+    out.floors.push({ label: m.label || `${i + 1}階`, y0, h: m.rows.length, corridor: m.corridor || [9, 13] });
     for (const r of m.rows) out.rows.push(r.padEnd(W, '#'));
     for (const k of LISTS) for (const o of m[k] || []) out[k].push({ ...o, y: o.y + y0, floor: i });
     out.items.push(...(m.items || []));
