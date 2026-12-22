@@ -12,7 +12,7 @@ export function createBoxes(scene, level, world, map, sound) {
   // 部屋のかべぎわに、箱の数だけ置く（できるだけ別々の部屋に）
   function placeAll(players = 1) {
     world.boxes = [];
-    const n = players + TUNE.boxExtra, tools = rollBoxTools(n, players, !world.seven || world.seven.includes('hanako'));
+    const n = players + TUNE.boxExtra, tools = rollBoxTools(n, players);
     const rooms = map.rooms.filter((r) => r.type !== 'stairs' && !(map.safeRooms || []).includes(r.id));
     const usedRoom = new Map(), cells = new Set();
     for (let i = 0; i < n; i++) {
