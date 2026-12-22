@@ -33,7 +33,7 @@ body.touch #prompt{top:62%}
 /* 横持ちのスマホなど、高さが低い画面では開始画面を小さくしてスクロールできるように */
 /* 開発者モード */
 #dv{position:fixed;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:1px solid #fff4;background:#0008;display:flex;align-items:center;justify-content:center;font-size:18px;z-index:6;cursor:pointer}
-body.touch #dv{right:130px;width:48px;height:48px}
+body.touch #dv{top:70px;right:14px;width:48px;height:48px}
 body.title #dv,body.title #devinfo,body.title .fb{display:none!important}
 #dev{position:fixed;right:10px;top:64px;bottom:10px;width:min(340px,calc(100vw - 20px));overflow-y:auto;background:#0b0e14ee;border:1px solid #fff3;border-radius:8px;padding:10px 12px 14px;z-index:20;display:none;touch-action:pan-y;font-size:14px}
 #dev .dh{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
@@ -230,3 +230,18 @@ body.knocking #prompt{visibility:hidden}
 body.ghost #ghostinfo{display:block}
 body.ghost #hp,body.ghost #bat,body.ghost #inv,body.ghost #tool,body.ghost #mission,body.ghost #prompt,body.ghost #cross,body.ghost #fl,body.ghost #tl,body.ghost #gv{display:none!important}
 body.ghost #view{filter:saturate(.35) brightness(1.15) hue-rotate(10deg)}
+/* 狭い画面：ボタンと部屋コードと左上の表示が重ならないようにする */
+@media (max-width:700px){
+  body.touch #mini:not(.big){width:130px}
+  body.touch #room{left:auto;right:14px;transform:none;font-size:11px;letter-spacing:0;padding:3px 8px}
+  body.touch #fl,body.touch #mp,body.touch #tl,body.touch #gv,body.touch #dv{right:14px}
+  body.touch #fl{top:48px}body.touch #mp{top:102px}body.touch #tl{top:156px}body.touch #gv{top:210px}body.touch #dv{top:264px}
+  body.touch #hud{max-width:calc(100vw - 90px)}
+  body.touch #mission{max-width:230px}
+}
+@media (max-height:520px){
+  body.touch #mini:not(.big){width:140px}
+  body.touch #inv{flex-direction:row;flex-wrap:wrap;max-width:260px;font-size:11px}
+  body.touch #tool{font-size:11px}
+  body.touch #mission{max-width:240px;font-size:11px}
+}
