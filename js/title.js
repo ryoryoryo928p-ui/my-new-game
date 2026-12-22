@@ -70,7 +70,7 @@ export function runTitle({ canContinue }) {
     $('solo-role').onclick = () => { soloRole = ROLE_KEYS[ROLE_KEYS.indexOf(soloRole) + 1] || null; $('solo-role').textContent = roleLabel(soloRole); };
     cards($('stagelist'), (s) => done({ mode: 'solo', stage: s, map: mapOf(s), bots: botN, roles: soloRole ? { me: soloRole } : {} }));
     let roles = {}, setting = 'random';
-    const SETTINGS = { random: 'ランダム', none: '裏切りなし' };
+    const SETTINGS = { random: 'ランダム', none: '裏切りなし', on: '裏切りあり' };
     // 次の、ほかの人が使っていない役目
     const nextRole = (id) => {
       const i = ROLE_KEYS.indexOf(roles[id]);
@@ -83,7 +83,7 @@ export function runTitle({ canContinue }) {
       if (net.role === 'host') { setRole('h', nextRole('h')); drawLobby(); sendLobby(); }
       else net.send({ t: 'role', role: nextRole(myId) });
     };
-    $('lb-mission').onclick = () => { setting = setting === 'random' ? 'none' : 'random'; drawLobby(); sendLobby(); };
+    $('lb-mission').onclick = () => { setting = { random: 'none', none: 'on', on: 'random' }[setting]; drawLobby(); sendLobby(); };
     let lobbyBots = 0;
     const botsNow = () => Math.min(lobbyBots, MAX_PLAYERS - players.length);
     $('lb-bot').onclick = () => { lobbyBots = (botsNow() + 1) % (MAX_PLAYERS - players.length + 1); drawLobby(); sendLobby(); };
@@ -153,7 +153,7 @@ export function runTitle({ canContinue }) {
     };
     $('lb-start').onclick = () => {
       if (net?.role !== 'host' || !lobbyStage) return;
-      done({ mode: 'host', stage: lobbyStage, map: mapOf(lobbyStage), net, bots: botsNow(), roles: { ...roles } });
+      done({ mode: 'host', stage: lobbyStage, map: mapOf(lobbyStage), net, bots: botsNow(), roles: { ...roles }, setting });
     };
     $('lb-leave').onclick = () => leave('');
     $('lb-copy').onclick = async () => {

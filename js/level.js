@@ -4,7 +4,7 @@ import * as THREE from '../vendor/three.module.js';
 import * as T from './tex.js';
 import { SPRITES, spriteCanvas } from './sprites.js';
 import { TUNE } from './tools.js';
-import { bump } from './missions.js';
+import { bump, RULE } from './missions.js';
 
 const SOLID = new Set(['#', 'W', 'E', 'S', 's']);
 const DOOR = new Set(['D', 'L']);
@@ -162,6 +162,12 @@ export function buildLevel(scene, map, world) {
           if (d.key && p.inv.some((it) => it.key === d.key)) {
             if (d.glass) {   // 玄関：全部のガラス戸を開けて、脱出
               for (const g of world.doors) if (g.glass) { g.locked = false; g.target = 1; }
+              const bt = world.traitor;
+              if (bt && !bt.quit && bt.kind === 'first' && p.id === bt.id && !world.flags.early) {   // 裏切り：先に脱出
+                world.flags.early = { by: p.id, until: world.time + RULE.earlySec, out: { [p.id]: 1 } };
+                return { sound: 'unlock' };
+              }
+              if (world.flags.early) return { sound: 'door-open' };
               world.flags.cleared = true;
               return { sound: 'unlock', escape: true };
             }

@@ -17,6 +17,7 @@ export function createWorld() {
     flags: { cleared: false, curse: false },   // これから：脱出できたか など
     respawn: [],    // 消えた怪異がまた出るまでの残り時間
     roles: {}, missions: {}, stats: {}, results: null,   // 役目・秘密ミッション・点数のもと（js/missions.js）
+    betrayal: undefined, traitor: null, vote: null, log: [],   // 裏切り札・投票・出来事の記録
     nextId: 1,
   };
 }
@@ -29,7 +30,7 @@ export function applyWorld(w, data) {
   if (data.flags) Object.assign(w.flags, data.flags);
   if ('hanako' in data) w.hanako = data.hanako;
   for (const k of ['piano', 'kinjiro']) if (k in data) w[k] = data[k];
-  for (const k of ['roles', 'missions', 'stats', 'results']) if (data[k] !== undefined) w[k] = data[k];
+  for (const k of ['roles', 'missions', 'stats', 'results', 'betrayal', 'traitor', 'vote', 'log']) if (data[k] !== undefined) w[k] = data[k];
   if (data.nextId) w.nextId = data.nextId;
   (data.hides || []).forEach((h) => { const m = w.hides.find((x) => x.id === h.id); if (m) m.occupant = h.occupant; });
   (data.doors || []).forEach((d) => { const m = w.doors.find((x) => x.id === d.id); if (m) { m.locked = d.locked; m.target = d.target; if (d.open !== undefined && Math.abs(m.open - d.open) > 0.5) m.open = d.open; } });
