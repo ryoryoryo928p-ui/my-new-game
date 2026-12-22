@@ -148,7 +148,7 @@ export function createKagebo(scene, level, world, hooks) {
       }
       // 追っていた相手が隠れたら：近くで見ていた影は、隠れ場所の前でしばらく待ちぶせる
       if (!e.lurk && e.aware && (!tgt || dist > 8)) {
-        const hid = players.find((p) => p.hidden && Math.hypot(p.x - e.x, p.z - e.z) < 7);
+        const hid = players.find((p) => p.hidden && !p.ghost && Math.hypot(p.x - e.x, p.z - e.z) < 7);
         if (hid) { e.lurk = { x: hid.hideFront.x, z: hid.hideFront.z, t: 5 + Math.random() * 4 }; e.aware = false; events.push({ type: 'lurk', id: e.id }); }
       }
       if (e.lurk) {

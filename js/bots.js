@@ -60,7 +60,7 @@ export function createBots(level, world, hooks) {
     humansNow = humans.length;
     const leader = humans.find((p) => !p.down) || humans[0];
     resize(leader);
-    const downed = humans.filter((p) => p.down);
+    const downed = humans.filter((p) => p.down && !p.ghost);
     bots.forEach((b, i) => {
       if (b.invuln > 0) b.invuln -= dt;
       if (b.down) {

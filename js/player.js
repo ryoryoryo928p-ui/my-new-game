@@ -103,7 +103,7 @@ export function createPlayer(level, camera, canvas) {
     const len = Math.max(Math.hypot(f, s), (stick.x || stick.y) ? 1 : 0);
     let moved = 0;
     if (len > 0) {
-      const sp = (P.running ? 3.6 : 1.9) * P.speed * dt / len;
+      const sp = (P.running ? 3.6 : 1.9) * P.speed * (P.life === 'ghost' ? 1.6 : 1) * dt / len;
       // 前 = (-sin yaw, -cos yaw)、右 = (cos yaw, -sin yaw)
       const dx = (-Math.sin(P.yaw) * f + Math.cos(P.yaw) * s) * sp;
       const dz = (-Math.cos(P.yaw) * f - Math.sin(P.yaw) * s) * sp;

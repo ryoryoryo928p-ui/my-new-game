@@ -65,7 +65,8 @@ export function progress(world, id) {
 // 脱出したときの結果。states：人のプレイヤーの状態（脱出した瞬間のもの）
 export function results(world, states, exit) {
   const far = (p) => Math.hypot(p.x - exit.x, p.z - exit.y);
-  const last = states.length > 1 ? states.reduce((a, b) => (far(b) > far(a) ? b : a)).id : null;
+  const living = states.filter((p) => !p.ghost);
+  const last = states.length > 1 && living.length ? living.reduce((a, b) => (far(b) > far(a) ? b : a)).id : null;
   const noDown = states.every((p) => !world.stats?.[p.id]?.downs);
   const list = states.map((p) => {
     const s = world.stats?.[p.id] || {}, role = world.roles?.[p.id] || null, k = world.missions?.[p.id];

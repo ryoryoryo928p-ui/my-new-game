@@ -57,11 +57,21 @@ export function createItems(scene, level, world, map) {
       let v = views.get(it.id);
       if (it.taken) { if (v) { scene.remove(v.g); v.t.dispose(); views.delete(it.id); } continue; }
       if (!v) { v = makeView(it); views.set(it.id, v); }
+      v.g.position.x = it.x; v.g.position.z = it.z;
       v.g.rotation.y = Math.atan2(cam.position.x - it.x, cam.position.z - it.z);
       v.g.position.y = 0.14 + Math.sin(t * 2 + it.x) * 0.02;
       const blink = (Math.sin(t * 3 + it.z * 5) + 1) / 2;
       v.sp.material.opacity = showAll ? 1 : blink * blink;
       v.sp.scale.setScalar(showAll ? 3 : 1);
+    }
+  }
+  // 持ち物の鍵と電池を、その場に置いていく（幽霊になった人の分。鍵がなくなって詰まないように）
+  function drop(ids, x, z) {   // ids：幽霊になった人が持っていた物
+    let n = 0;
+    for (const it of world.items) {
+      if (!it.taken || !ids.includes(it.id)) continue;
+      const a = n * 2.1, r = n++ ? 0.3 : 0;
+      Object.assign(it, { taken: false, holder: null, x: x + Math.cos(a) * r, z: z + Math.sin(a) * r });
     }
   }
   // 調べられる物として見せる（近くの、拾われていない物）
@@ -78,5 +88,5 @@ export function createItems(scene, level, world, map) {
       },
     }));
   }
-  return { placeAll, sync, interactables };
+  return { placeAll, sync, interactables, drop };
 }
