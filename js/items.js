@@ -29,6 +29,7 @@ export function createItems(scene, level, world, map) {
       if (used.has(cell)) continue;
       // 家具の下や中には置かない（見つけられるように）
       if (level.aabbs.some((b) => x > b.x0 - 0.25 && x < b.x1 + 0.25 && z > b.z0 - 0.25 && z < b.z1 + 0.25)) continue;
+      if (level.noItem.some((b) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1)) continue;
       used.add(cell);
       return { x, z };
     }

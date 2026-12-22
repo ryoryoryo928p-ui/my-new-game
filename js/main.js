@@ -18,6 +18,7 @@ import { STAGES } from './stages.js';
 import { loadStageMap } from './floors.js';
 import { cleanName, myName } from './name.js';
 import { createBots } from './bots.js';
+import { createKnock } from './knock.js';
 import { createOthers, torchShadow, PLAYER_COLORS, PLAYER_NAMES } from './others.js';
 import * as KB from './keys.js';
 import { openSettings, settingsOpen } from './settings.js';
@@ -112,7 +113,26 @@ async function boot(saved) {
     },
   });
   bots.want = isGuest ? 0 : (choice.bots || 0);
+  // ---- 花子さんの封印（3番目の個室をノックするミニゲーム）----
+  const stall = { x: hanako.SEAL.x - 1.1, z: hanako.SEAL.z };
+  const knockSpots = () => (world.flags.curse ? [{ x: stall.x, z: stall.z, r: 1.6, label: () => '三番目の扉をノックする（花子さんを封じる）', act: () => ({ knock: true }) }] : []);
+  const knock = createKnock({
+    send: (r) => { if (isGuest) net.send({ t: 'knock', r }); else hostKnock(r); },
+    onClose: () => { if (!player.touch && playing) canvas.requestPointerLock?.()?.catch?.(() => {}); },
+  });
+  function openKnock() { knock.show(); if (document.pointerLockElement) document.exitPointerLock(); }
+  function hostKnock(r) {   // 親：ノックの結果を世界におこなう
+    if (!world.flags.curse) return;
+    if (r === 'done') { hanako.reset(); onEvent({ type: 'sealed' }); return; }
+    hanako.knock(stall, r === 'fail');
+    kage.noise(stall.x, stall.z, 12);
+  }
   function onEvent(ev) {
+    if (ev.type === 'sealed') {   // 呪いが終わる：日記は消える
+      P.curse = false;
+      if (P.box?.type === 'diary') P.box = null;
+      SND.ward(); toast('花子さんは、三番目の個室に封じられた', 4);
+    }
     if ((ev.type === 'touch' || ev.type === 'hanako') && bots.has(ev.player)) bots.hurt(ev.player, ev.type === 'hanako' ? TUNE.hanako.hit : 1);
     if (ev.type === 'lit') SND.hiss();
     if (ev.type === 'lurk') SND.whisper(0);
@@ -122,11 +142,11 @@ async function boot(saved) {
     if (ev.type === 'hanako') { if (isHost || !net) hanako.banish(); }   // 触れたら、しばらく消える（あとで別の場所に出る）
     if (ev.type === 'touch' && ev.player === P.id) {
       if (guardHit(false)) return;
-      if (life.damage(1, 'kage')) { SND.sting(); hurt(); }
+      if (life.damage(1, 'kage')) { SND.sting(); hurt(); knock.close(); }
     }
     if (ev.type === 'hanako' && ev.player === P.id) {
       if (guardHit(true)) return;
-      if (life.damage(TUNE.hanako.hit, 'hanako')) { SND.sting(); hurt(); toast('……花子さんに、触れられた', 2.5); }
+      if (life.damage(TUNE.hanako.hit, 'hanako')) { knock.close(); SND.sting(); hurt(); toast('……花子さんに、触れられた', 2.5); }
     }
   }
   // 懐中電灯など、怪異の判定に使うプレイヤーの情報（マルチでは、ほかの人の分もここに並ぶ）
@@ -212,7 +232,7 @@ async function boot(saved) {
   begin();
   $('pause').onclick = begin;
   document.addEventListener('pointerlockchange', () => {
-    if (document.pointerLockElement !== canvas && playing && !dev.isOpen()) { playing = false; document.body.classList.add('paused'); }
+    if (document.pointerLockElement !== canvas && playing && !dev.isOpen() && !knock.isOpen()) { playing = false; document.body.classList.add('paused'); }
   });
   document.addEventListener('pointerlockerror', () => { $('hint2').textContent = 'マウスを固定できない画面なので、ドラッグで見回してね'; });
 
@@ -229,6 +249,7 @@ async function boot(saved) {
     const res = f.act(P) || {};
     if (res.noise && !isGuest) kage.noise(res.noise.x, res.noise.z, res.noise.r);
     if (res.broadcast) startBroadcast(res.broadcast);
+    if (res.knock) openKnock();
     showResult(res);
   }
   // 放送室：スピーカーのある廊下へ、怪異を引きつける（世界を動かす親だけがする。音は全員に届く）
@@ -414,6 +435,12 @@ async function boot(saved) {
     if (settingsOpen()) return;
     if (KB.is(e.code, 'dev') && !e.repeat && (playing || dev.isOpen())) { dev.setOpen(!dev.isOpen()); return; }
     if (!playing) return;
+    if (knock.isOpen()) {   // ノック中は、数字の1〜4で押せる。ほかの操作はできない
+      const n = ['1', '2', '3', '4'].indexOf(e.key);
+      if (n >= 0 && !e.repeat) knock.press(n);
+      if (e.key === 'Escape') knock.close();
+      return;
+    }
     if (P.life === 'down') { if ($('retry').style.display !== 'none' && (KB.is(e.code, 'use') || KB.is(e.code, 'exit') || e.code === 'KeyR')) life.respawn(); return; }
     if (P.hiding && (KB.is(e.code, 'use') || KB.is(e.code, 'exit'))) { exitHide(); return; }
     if (KB.is(e.code, 'use') && !e.repeat) startUse();
@@ -442,7 +469,7 @@ async function boot(saved) {
   function findFocus() {
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
     let best = null, bestD = 9;
-    for (const it of [...level.interactables, ...items.interactables(), ...boxes.interactables(), ...friendTargets()]) {
+    for (const it of [...level.interactables, ...items.interactables(), ...boxes.interactables(), ...knockSpots(), ...friendTargets()]) {
       const dx = it.x - P.x, dz = it.z - P.z, d = Math.hypot(dx, dz);
       if (d > (it.r || 1.7)) continue;
       if ((dx * fx + dz * fz) / (d || 1) < 0.45) continue;
@@ -636,6 +663,7 @@ async function boot(saved) {
       else if (m.t === 'fwd') { if (m.to === P.id) routeGive(m.m); else net.send(m.to, m.m); }
       else if (m.t === 'tool') { if (m.box && TOOLS[m.box.type] && m.req) { const out = resolveTool(id, m.box, m.req); dispatchTarget(id, out); net.send(id, { t: 'toolres', res: out }); } }
       else if (m.t === 'bye') { heard.delete(id); net.conns.get(id)?.close(); if (net.conns.delete(id)) net.emit('leave', id); }
+      else if (m.t === 'knock') hostKnock(m.r);
       else if (m.t === 'unhide') { const h = world.hides.find((x) => x.id === m.id); if (h && h.occupant === id) h.occupant = null; }
       else if (m.t === 'revive') { if (bots.has(m.target)) bots.revive(m.target); else if (m.target === P.id) life.revive(id); else net.send(m.target, { t: 'revive', by: id }); }
     });
@@ -680,7 +708,8 @@ async function boot(saved) {
   let fps = 60, heartT = 0;
   function frame() {
     timer.update(); const dt = Math.min(timer.getDelta(), 0.05), t = timer.getElapsed();
-    const ev = player.update(dt, playing);
+    const ev = player.update(dt, playing && !knock.isOpen());
+    if (knock.isOpen() && (!playing || P.life !== 'ok' || !world.flags.curse || Math.hypot(P.x - stall.x, P.z - stall.z) > 2.6)) knock.close();
     if (ev === 'step') SND.step(P.running);
     level.update(dt, t, camera);
     // 世界を動かす（マルチでは親だけ）→ 見た目を合わせる（全員）
@@ -756,7 +785,7 @@ async function boot(saved) {
     requestAnimationFrame(frame);
   }
   frame();
-  window.__game = { boxes, hanako, useTool, resolveTool, TOOLS, torchOn: () => torchOn, P, others, net, reviveFriend, life, exitHide, kage, items, world, interact: () => interact(), drawInv, level, renderer, scene, camera, setPlaying: (v) => { playing = v; document.body.classList.toggle('title', !v); } };
+  window.__game = { knock, bots, boxes, hanako, useTool, resolveTool, TOOLS, torchOn: () => torchOn, P, others, net, reviveFriend, life, exitHide, kage, items, world, interact: () => interact(), drawInv, level, renderer, scene, camera, setPlaying: (v) => { playing = v; document.body.classList.toggle('title', !v); } };
 }
 
 const hot = window.claude?.hot;
