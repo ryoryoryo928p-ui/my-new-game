@@ -6,8 +6,8 @@
 <title>迷い人（試作）</title>
 <meta name="claude:search" content="夜の廃校の1階を一人称で歩き回るローポリ3Dホラーの試作。暗がりから近づく影法師に懐中電灯を当てて消し、鍵と電池を拾って玄関から脱出する。ロッカーに隠れてやり過ごすこともできる。PCはキーボードとマウス、スマホは指で操作する。懐中電灯で暗い教室や廊下、保健室や理科室を照らし、引き戸を開けて探索する。ドット絵の小物と、歩いた所だけ描かれる地図つき。">
 <!-- stamp:start（tools/stamp.py が書きかえる） -->
-<link rel="stylesheet" href="style.css?v=1222-2127">
-<script type="importmap">{"imports": {"./js/anim.js": "./js/anim.js?v=1222-2127", "./js/bots.js": "./js/bots.js?v=1222-2127", "./js/boxes.js": "./js/boxes.js?v=1222-2127", "./js/dev.js": "./js/dev.js?v=1222-2127", "./js/floors.js": "./js/floors.js?v=1222-2127", "./js/hanako.js": "./js/hanako.js?v=1222-2127", "./js/hands.js": "./js/hands.js?v=1222-2127", "./js/items.js": "./js/items.js?v=1222-2127", "./js/kagebo.js": "./js/kagebo.js?v=1222-2127", "./js/keys.js": "./js/keys.js?v=1222-2127", "./js/knock.js": "./js/knock.js?v=1222-2127", "./js/level.js": "./js/level.js?v=1222-2127", "./js/life.js": "./js/life.js?v=1222-2127", "./js/main.js": "./js/main.js?v=1222-2127", "./js/minimap.js": "./js/minimap.js?v=1222-2127", "./js/missions.js": "./js/missions.js?v=1222-2127", "./js/name.js": "./js/name.js?v=1222-2127", "./js/net.js": "./js/net.js?v=1222-2127", "./js/others.js": "./js/others.js?v=1222-2127", "./js/path.js": "./js/path.js?v=1222-2127", "./js/player.js": "./js/player.js?v=1222-2127", "./js/settings.js": "./js/settings.js?v=1222-2127", "./js/skin.js": "./js/skin.js?v=1222-2127", "./js/sound.js": "./js/sound.js?v=1222-2127", "./js/sprites.js": "./js/sprites.js?v=1222-2127", "./js/stages.js": "./js/stages.js?v=1222-2127", "./js/tex.js": "./js/tex.js?v=1222-2127", "./js/title.js": "./js/title.js?v=1222-2127", "./js/tools.js": "./js/tools.js?v=1222-2127", "./js/wonders.js": "./js/wonders.js?v=1222-2127", "./js/world.js": "./js/world.js?v=1222-2127", "./vendor/three.core.js": "./vendor/three.core.js?v=1222-2127", "./vendor/three.module.js": "./vendor/three.module.js?v=1222-2127"}}</script>
+<link rel="stylesheet" href="style.css?v=1222-2209">
+<script type="importmap">{"imports": {"./js/anim.js": "./js/anim.js?v=1222-2209", "./js/bots.js": "./js/bots.js?v=1222-2209", "./js/boxes.js": "./js/boxes.js?v=1222-2209", "./js/dev.js": "./js/dev.js?v=1222-2209", "./js/floors.js": "./js/floors.js?v=1222-2209", "./js/hanako.js": "./js/hanako.js?v=1222-2209", "./js/hands.js": "./js/hands.js?v=1222-2209", "./js/items.js": "./js/items.js?v=1222-2209", "./js/kagebo.js": "./js/kagebo.js?v=1222-2209", "./js/keys.js": "./js/keys.js?v=1222-2209", "./js/knock.js": "./js/knock.js?v=1222-2209", "./js/level.js": "./js/level.js?v=1222-2209", "./js/life.js": "./js/life.js?v=1222-2209", "./js/main.js": "./js/main.js?v=1222-2209", "./js/minimap.js": "./js/minimap.js?v=1222-2209", "./js/missions.js": "./js/missions.js?v=1222-2209", "./js/name.js": "./js/name.js?v=1222-2209", "./js/net.js": "./js/net.js?v=1222-2209", "./js/others.js": "./js/others.js?v=1222-2209", "./js/path.js": "./js/path.js?v=1222-2209", "./js/player.js": "./js/player.js?v=1222-2209", "./js/settings.js": "./js/settings.js?v=1222-2209", "./js/skin.js": "./js/skin.js?v=1222-2209", "./js/sound.js": "./js/sound.js?v=1222-2209", "./js/sprites.js": "./js/sprites.js?v=1222-2209", "./js/stages.js": "./js/stages.js?v=1222-2209", "./js/tex.js": "./js/tex.js?v=1222-2209", "./js/title.js": "./js/title.js?v=1222-2209", "./js/tools.js": "./js/tools.js?v=1222-2209", "./js/wonders.js": "./js/wonders.js?v=1222-2209", "./js/world.js": "./js/world.js?v=1222-2209", "./vendor/three.core.js": "./vendor/three.core.js?v=1222-2209", "./vendor/three.module.js": "./vendor/three.module.js?v=1222-2209"}}</script>
 <!-- stamp:end -->
 </head>
 <body class="title">
@@ -94,7 +94,7 @@
     <button class="back" data-to="s-menu">もどる</button>
   </div>
   <p id="hint2"></p>
-  <div id="ver">v1222-2127</div>
+  <div id="ver">v1222-2209</div>
 </div>
 <div class="zone" id="zl"></div><div class="zone" id="zr"></div>
 <div id="stick"><div id="knob"></div></div>
@@ -107,6 +107,6 @@
 <div id="shout"></div>
 <div id="vote"><h2>裏切り者はだれ？</h2><p id="vote-time"></p><div id="vote-list"></div><p id="vote-msg"></p></div>
 <script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/main.js?v=1222-2127"></script>
+<script type="module" src="js/main.js?v=1222-2209"></script>
 </body>
 </html>
