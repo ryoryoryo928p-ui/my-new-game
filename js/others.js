@@ -4,7 +4,7 @@ import * as THREE from '../vendor/three.module.js';
 import { toTex } from './tex.js';
 import { toolSprite } from './hands.js';
 
-export const PLAYER_COLORS = { h: '#b0413e', g1: '#3e6cb0', g2: '#4f9a52', g3: '#c9a23a' };
+export const PLAYER_COLORS = { h: '#b0413e', g1: '#3e6cb0', g2: '#4f9a52', g3: '#c9a23a', b1: '#8a5fb0', b2: '#c06a2e', b3: '#3f9a9a' };
 export const PLAYER_NAMES = { h: '部屋主', g1: 'なかま1', g2: 'なかま2', g3: 'なかま3' };
 const colorOf = (id) => PLAYER_COLORS[id] || '#888';
 const H = 1.7;   // 人の背の高さ（目の高さ 1.55 に合わせる）
