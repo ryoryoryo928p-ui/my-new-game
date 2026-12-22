@@ -123,3 +123,21 @@ export function curse() { burst({ dur: 2.2, freq: 140, slide: 60, q: 2, vol: 0.4
 export function guard() { burst({ dur: 0.4, freq: 2600, slide: -300, q: 12, vol: 0.28 }); burst({ dur: 0.3, freq: 3400, q: 14, vol: 0.2, delay: 0.1 }); }
 export function heal() { burst({ dur: 0.5, freq: 700, slide: 700, q: 4, vol: 0.12 }); }
 export function creak() { burst({ dur: 0.8, freq: 380, slide: 300, q: 9, vol: 0.12 }); }
+// ひとりでに鳴るピアノ（短いふしを1つ）
+export function piano(vol = 1) {
+  if (!ac) return;
+  const notes = [220, 261.6, 329.6, 311.1, 440, 415.3, 329.6, 523.3];
+  let at = ac.currentTime;
+  for (let i = 0; i < 6; i++) {
+    const f = notes[Math.floor(Math.random() * notes.length)];
+    for (const [mul, v] of [[1, 0.14], [2, 0.04]]) {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f * mul, at);
+      g.gain.setValueAtTime(v * vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + 1.1);
+      o.connect(g); g.connect(master); o.start(at); o.stop(at + 1.2);
+    }
+    at += 0.3 + Math.random() * 0.2;
+  }
+}
+// 石の足音
+export function stone(vol = 1) { burst({ dur: 0.16, freq: 130, vol: 0.5 * vol, type: 'lowpass' }); burst({ dur: 0.06, freq: 900, q: 3, vol: 0.12 * vol, delay: 0.02 }); }
