@@ -91,7 +91,7 @@ body.title #start{display:flex}
 #start .scr{display:none;flex-direction:column;align-items:center;gap:18px;width:min(520px,92vw)}
 #start .scr.on{display:flex;animation:fadein .5s ease}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
-#start .logo{margin:0;font-size:clamp(64px,16vw,132px);font-weight:700;letter-spacing:.35em;text-indent:.35em;color:#d9d3c4;font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;text-shadow:0 0 2px #000,0 0 24px #7a1010aa,3px 0 0 #6a0d0d66;animation:flick 6s infinite steps(1)}
+#start .logo{margin:0;white-space:nowrap;font-size:clamp(64px,16vw,132px);font-weight:700;letter-spacing:.35em;text-indent:.35em;color:#d9d3c4;font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;text-shadow:0 0 2px #000,0 0 24px #7a1010aa,3px 0 0 #6a0d0d66;animation:flick 6s infinite steps(1)}
 #start .logo.small{font-size:clamp(44px,10vw,76px)}
 @keyframes flick{0%,100%{opacity:1}41%{opacity:.25}42%{opacity:1}43%{opacity:.4}44%{opacity:1}77%{opacity:.85;transform:translateX(2px)}78%{opacity:1;transform:none}}
 #start .tap{margin:24px 0 0;color:#8d93a0;letter-spacing:.3em;font-size:14px;animation:blink 2.4s ease-in-out infinite}
