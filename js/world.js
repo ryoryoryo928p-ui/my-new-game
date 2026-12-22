@@ -9,6 +9,8 @@ export function createWorld() {
     items: [],      // 拾える物 { id, type, key, name, x, z, taken, holder }
     boxes: [],      // アイテムボックス { id, x, z, yaw, tool, open, by }（開いたかは全員に同じ）
     wards: [],      // 結界 { x, y, w, h, until }（until は world.time の値）
+    piano: null,    // ひとりでに鳴るピアノ { until, next }
+    kinjiro: null,  // 二宮金次郎像 { form:'wait'|'walk', x, z, ... }
     hanako: null,   // 花子さん { form:'sealed'|'roam', x, z, ... }
     time: 0,        // 親が進める、世界の時計（秒）
     hides: [],      // 隠れ場所 { id, occupant }（だれが入っているか）
@@ -26,6 +28,7 @@ export function applyWorld(w, data) {
   for (const k of ['enemies', 'items', 'respawn', 'boxes', 'wards']) if (Array.isArray(data[k])) w[k] = data[k];
   if (data.flags) Object.assign(w.flags, data.flags);
   if ('hanako' in data) w.hanako = data.hanako;
+  for (const k of ['piano', 'kinjiro']) if (k in data) w[k] = data[k];
   for (const k of ['roles', 'missions', 'stats', 'results']) if (data[k] !== undefined) w[k] = data[k];
   if (data.nextId) w.nextId = data.nextId;
   (data.hides || []).forEach((h) => { const m = w.hides.find((x) => x.id === h.id); if (m) m.occupant = h.occupant; });

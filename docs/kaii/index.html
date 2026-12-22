@@ -58,6 +58,30 @@ const HART = {
 };
 
 
+// 二宮金次郎像（20×32）：はちまき、背中のまき、手に本。目は閉じたまま、黒い筋が流れている
+function drawKinjiro(step = 0) {
+  const [c, g] = cv(20, 32);
+  const S = '#7d8a80', D = '#56625a', L = '#9aa89c', K = '#111412', W = '#5a4a36', W2 = '#403426';
+  for (let i = 0; i < 4; i++) { rect(g, i % 2 ? W : W2, 1, 8 + i * 3, 18, 2); rect(g, '#8a7658', 1, 8 + i * 3, 1, 2); rect(g, '#8a7658', 18, 8 + i * 3, 1, 2); }  // まき
+  rect(g, D, 6, 0, 8, 4); rect(g, S, 6, 3, 8, 8); rect(g, L, 6, 2, 8, 1);            // 頭とはちまき
+  rect(g, K, 8, 6, 2, 1); rect(g, K, 11, 6, 2, 1); rect(g, K, 8, 7, 1, 4); rect(g, K, 12, 7, 1, 3); rect(g, D, 9, 9, 3, 1);
+  rect(g, S, 5, 11, 10, 11); rect(g, D, 9, 11, 1, 6); rect(g, D, 5, 19, 10, 1);       // 着物
+  rect(g, S, 3, 12, 2, 6); rect(g, S, 15, 12, 2, 6);
+  rect(g, '#c8c4b4', 5, 16, 10, 4); rect(g, K, 10, 16, 1, 4); rect(g, D, 6, 17, 3, 1); rect(g, D, 12, 18, 2, 1);   // 本
+  rect(g, L, 4, 17, 2, 2); rect(g, L, 14, 17, 2, 2);
+  rect(g, D, 6, 22, 3, step ? 6 : 8); rect(g, D, 11, 22, 3, step ? 8 : 6);            // 足
+  rect(g, S, 5, step ? 28 : 30, 4, 2); rect(g, S, 11, step ? 30 : 28, 4, 2);
+  return c;
+}
+// ピアノの鍵の上に出る、白い手（10×12）
+function drawHand() {
+  const [c, g] = cv(10, 12);
+  const S = '#d6d2cc', D = '#8e8a88';
+  for (const [x, h] of [[1, 5], [3, 7], [5, 7], [7, 6]]) rect(g, S, x, 7 - h, 1, h);
+  rect(g, S, 1, 6, 7, 4); rect(g, S, 8, 7, 2, 2); rect(g, D, 2, 10, 5, 2);
+  return c;
+}
+
 const K = [
  {g:'g1', id:'A', name:'影法師 A', tag:'人の形', note:'天井に届きそうなほど背が高い影。腕が膝より長い。白い目と、裂けたような赤い口。', glow:'#f4f4e8',
   pal:{k:'#030304',d:'#0c0c12',e:'#f4f4e8',r:'#b0141c',x:'#ff2a2a'},
@@ -86,6 +110,8 @@ const K = [
  {g:'g3', id:'I', name:'笑う肖像画', tag:'七不思議', note:'廊下の額縁。目が合うと口が開いて笑う。',
   pal:{g:'#b08a3a',d:'#6a5020',b:'#2a2418',f:'#c8b090',k:'#111',r:'#8a1a1a',w:'#e8e0d0'},
   art:['gggggggggggggg','gdddddddddddddg','gdbbbbbbbbbbdg','gdbbbkkkkbbbdg','gdbbkkkkkkbbdg','gdbbkffffkbbdg','gdbbfkffkfbbdg','gdbbffffffbbdg','gdbbfrwwrfbbdg','gdbbfrrrrfbbdg','gdbbbffffbbbdg','gdbbkkkkkkbbdg','gdbkkkkkkkkbdg','gdddddddddddddg','gggggggggggggg']},
+ {g:'g3', id:'W', name:'二宮金次郎像', tag:'七不思議', make:'drawKinjiro', note:'夜の1階の廊下を歩きまわる。目が見えないので、止まっていれば通り過ぎる。足音を聞くと寄ってくる。', pal:{}, art:['.']},
+ {g:'g3', id:'X', name:'ひとりでに鳴るピアノの手', tag:'七不思議', make:'drawHand', zoom:5, note:'音楽室のピアノが鳴る間、鍵の上に白い手が出る。ふたを閉じると止まる。', pal:{}, art:['.']},
  {g:'g4', id:'K', name:'お清め塩', tag:'道具・3回', note:'右クリックで、前の影法師を払う。', zoom:5, pal:HPAL, art:HART.salt},
  {g:'g4', id:'L', name:'妖刀', tag:'道具・レア', note:'1回だけの切り札。花子さんは、ひるませるだけ。', zoom:5, pal:HPAL, art:HART.katana},
  {g:'g4', id:'M', name:'医療箱', tag:'道具・3回', note:'倒れた仲間をワンタッチで起こす。ハートも全回復。', zoom:5, pal:HPAL, art:HART.medkit},
@@ -183,7 +209,7 @@ function drawPlayer(shirt, back, down, tool) {
 }
 
 
-const MAKE = { drawSeal, drawRoam, player0: () => drawPlayer('#b0413e', false, false, 'salt'), player1: () => drawPlayer('#3e6cb0', false, false, 'medkit'), player2: () => drawPlayer('#4f9a52', false, false, null), player3: () => drawPlayer('#c9a23a', false, false, 'rosary') };
+const MAKE = { drawKinjiro, drawHand, drawSeal, drawRoam, player0: () => drawPlayer('#b0413e', false, false, 'salt'), player1: () => drawPlayer('#3e6cb0', false, false, 'medkit'), player2: () => drawPlayer('#4f9a52', false, false, null), player3: () => drawPlayer('#c9a23a', false, false, 'rosary') };
 const sprite = (k) => {
   if (k.make) return MAKE[k.make]();
   const a = pad(k.art), c = document.createElement('canvas'); c.width = a[0].length; c.height = a.length;

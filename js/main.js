@@ -9,6 +9,7 @@ import { createKagebo } from './kagebo.js';
 import { createItems } from './items.js';
 import { createBoxes } from './boxes.js';
 import { createHanako } from './hanako.js';
+import { createWonders } from './wonders.js';
 import { createHands } from './hands.js';
 import { TOOLS, TUNE, newBox } from './tools.js';
 import { createLife } from './life.js';
@@ -106,6 +107,7 @@ async function boot(saved) {
   let startTime = 0;   // はじめて「はじめる」を押した時から数える
   const kage = createKagebo(scene, level, world);
   // 怪異から届く出来事（マルチでは、親から全員に届く）
+  const wonders = createWonders(scene, level, world, kage);
   // ボットの仲間（部屋を作った人か、ひとり用の自分の所で動かす）
   const bots = createBots(level, world, {
     revive: (id, by) => {
@@ -146,6 +148,9 @@ async function boot(saved) {
       if (guardHit(false)) return;
       if (life.damage(1, 'kage')) { SND.sting(); hurt(); knock.close(); }
     }
+    if (ev.type === 'kinjiro' && ev.player === P.id) {
+      if (life.damage(1, 'kinjiro')) { SND.sting(); hurt(); knock.close(); toast('……金次郎像に、ぶつかられた', 2.5); }
+    }
     if (ev.type === 'hanako' && ev.player === P.id) {
       if (guardHit(true)) return;
       if (life.damage(TUNE.hanako.hit, 'hanako')) { knock.close(); SND.sting(); hurt(); toast('……花子さんに、触れられた', 2.5); }
@@ -159,7 +164,7 @@ async function boot(saved) {
   }
   function myState() {
     camera.getWorldDirection(fwdV);
-    return { burnRate: 1 + EFFECT.burnBoost * power('light'), bat: P.inv.filter((it) => it.type === 'battery').length, usedBat: !!P.usedBattery, id: P.id, name: myName(), x: P.x, y: camera.position.y, z: P.z, fx: fwdV.x, fy: fwdV.y, fz: fwdV.z,
+    return { mv: P.life === 'ok' && P.moving > 0.3 ? (P.running ? 2 : 1) : 0, burnRate: 1 + EFFECT.burnBoost * power('light'), bat: P.inv.filter((it) => it.type === 'battery').length, usedBat: !!P.usedBattery, id: P.id, name: myName(), x: P.x, y: camera.position.y, z: P.z, fx: fwdV.x, fy: fwdV.y, fz: fwdV.z,
       torch: torchOn && torch.intensity > 3, range: 12, angle: torch.angle,
       hidden: !!P.hiding || P.life === 'ghost', ghost: P.life === 'ghost', hideFront: P.hiding?.front, down: P.life !== 'ok', hp: P.hp, curse: !!P.curse, tool: P.box?.type || null };
   }
@@ -457,6 +462,10 @@ async function boot(saved) {
   dev.cycle(K, '影法師の数', ['0', '1', '3', '5', '8'], () => String(kage.opt.count), (v) => kage.setCount(+v));
   dev.toggle(K, '影法師を止める', () => kage.opt.frozen, (v) => { kage.opt.frozen = v; });
   dev.action(K, '影法師をぜんぶ消す', () => kage.clear());
+  dev.toggle(K, '二宮金次郎像', () => wonders.opt.kinjiro, (v) => { wonders.opt.kinjiro = v; });
+  dev.action(K, '金次郎像を目の前に出す', () => { F.monsters = true; wonders.opt.kinjiro = true; const x = P.x - Math.sin(P.yaw) * 5, z = P.z - Math.cos(P.yaw) * 5; if (level.floorOf(z) !== 0 || level.blocked(Math.floor(x), Math.floor(z))) { toast('1階の、前が5mあいている所で使ってね', 2); return; } wonders.appear([], { x, z }); });
+  dev.toggle(K, '勝手に鳴るピアノ', () => wonders.opt.piano, (v) => { wonders.opt.piano = v; if (!v && world.piano) world.piano.until = 0; });
+  dev.action(E, 'ピアノを鳴らす', () => { F.monsters = true; wonders.opt.piano = true; wonders.play(); });
   const LF = '体力';
   dev.action(LF, '体力を満タン', () => { life.heal(); drawHp(); });
   dev.action(LF, '体力を1つ減らす', () => { P.invulnT = 0; if (life.damage(1, 'dev')) { SND.sting(); hurt(); } });
@@ -562,7 +571,7 @@ async function boot(saved) {
   function findFocus() {
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
     let best = null, bestD = 9;
-    for (const it of [...level.interactables, ...items.interactables(), ...boxes.interactables(), ...knockSpots(), ...nurseSpot(), ...friendTargets()]) {
+    for (const it of [...level.interactables, ...items.interactables(), ...boxes.interactables(), ...wonders.interactables(), ...knockSpots(), ...nurseSpot(), ...friendTargets()]) {
       const dx = it.x - P.x, dz = it.z - P.z, d = Math.hypot(dx, dz);
       if (d > (it.r || 1.7)) continue;
       if ((dx * fx + dz * fz) / (d || 1) < 0.45) continue;
@@ -690,7 +699,8 @@ async function boot(saved) {
         const h = world.hanako;
         let stunned = false;
         if (h?.form === 'roam') { const dx = h.x - a.x, dz = h.z - a.z, d = Math.hypot(dx, dz); if (d < TUNE.katanaRange + 0.5 && (dx * a.fx + dz * a.fz) / (d || 1) > 0.2) { hanako.stun(TUNE.stunSec); stunned = true; } }
-        out.msg = stunned ? '妖刀が花子さんをひるませた！　逃げろ！' : n ? `妖刀で${n}体を斬った` : '妖刀を振った……（なにもいない）';
+        const cut = wonders.slash(a, TUNE.katanaRange);
+        out.msg = cut ? '妖刀が、金次郎像を斬った。しばらくは出てこない' : stunned ? '妖刀が花子さんをひるませた！　逃げろ！' : n ? `妖刀で${n}体を斬った` : '妖刀を振った……（なにもいない）';
         break;
       }
       case 'medkit': {
@@ -732,7 +742,7 @@ async function boot(saved) {
     toolHud();
   }
   function hostAct(id, m) {   // 親：子から届いた「調べる」を、親の世界でおこなう
-    const it = [...level.interactables, ...items.interactables(), ...boxes.interactables()].find((x) => x.key === m.key);
+    const it = [...level.interactables, ...items.interactables(), ...boxes.interactables(), ...wonders.interactables()].find((x) => x.key === m.key);
     if (!it) return;
     const p = { id, inv: Array.isArray(m.inv) ? m.inv.slice(0, 4) : [], invMax: 4, box: m.box || null };
     const res = it.act(p) || {};
@@ -819,6 +829,7 @@ async function boot(saved) {
       const pl = playersForWorld();
       kage.simulate(dt, pl, F.monsters).forEach(onEvent);
       if (playing || isHost) hanako.simulate(dt, pl, F.monsters).forEach(onEvent);
+      if (playing || isHost) wonders.simulate(dt, pl, F.monsters).forEach(onEvent);
     }
     if (P.box && P.box.cd > 0) P.box.cd = Math.max(0, P.box.cd - dt);
     if (!isGuest && (playing || isHost)) {
@@ -835,6 +846,7 @@ async function boot(saved) {
     if (world.flags.cleared && world.results && !won) win();   // だれかが玄関を開けたら、全員で脱出
     kage.sync(camera, dt);
     hanako.sync(camera, t);
+    wonders.sync(camera, t, dt, P, toast);
     boxes.sync(camera, t, dt, F.showItems);
     toolHud();
     hands.update(dt, t, { show: playing && P.life === 'ok' && !P.hiding, torchLit: torchOn && torch.intensity > 3, low: P.battery < 20, moving: P.moving, running: P.running, tool: P.box?.type });
@@ -891,7 +903,7 @@ async function boot(saved) {
     requestAnimationFrame(frame);
   }
   frame();
-  window.__game = { hits: (x, z) => player.hits(x, z), knock, bots, boxes, hanako, useTool, resolveTool, TOOLS, torchOn: () => torchOn, P, others, net, reviveFriend, life, exitHide, kage, items, world, interact: () => interact(), drawInv, level, renderer, scene, camera, setPlaying: (v) => { playing = v; document.body.classList.toggle('title', !v); } };
+  window.__game = { wonders, hits: (x, z) => player.hits(x, z), knock, bots, boxes, hanako, useTool, resolveTool, TOOLS, torchOn: () => torchOn, P, others, net, reviveFriend, life, exitHide, kage, items, world, interact: () => interact(), drawInv, level, renderer, scene, camera, setPlaying: (v) => { playing = v; document.body.classList.toggle('title', !v); } };
 }
 
 const hot = window.claude?.hot;
