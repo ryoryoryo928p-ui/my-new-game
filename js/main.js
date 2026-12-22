@@ -169,6 +169,7 @@ async function boot(saved) {
       el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
       if (ev.player === P.id) toast('気づかれた！　止まれ！', 2);
     }
+    if (ev.type === 'gaze' && ev.player === P.id) { SND.whisper(0); toast('肖像画に見られた……　影法師に、場所を知られた', 3); }
     if (ev.type === 'doll' && ev.player === P.id) {
       if (life.damage(1, 'doll')) { SND.sting(); hurt(); knock.close(); toast('……人体模型に、つかまれた', 2.5); }
     }
@@ -561,6 +562,7 @@ async function boot(saved) {
   const hasSeven = (name) => (world.seven || []).includes(name);
   dev.toggle(K, '二宮金次郎像', () => hasSeven('kinjiro'), (v) => setSeven('kinjiro', v));
   dev.action(K, '金次郎像を目の前に出す', () => { F.monsters = true; setSeven('kinjiro', true); const x = P.x - Math.sin(P.yaw) * 5, z = P.z - Math.cos(P.yaw) * 5; if (level.floorOf(z) !== 0 || level.blocked(Math.floor(x), Math.floor(z))) { toast('1階の、前が5mあいている所で使ってね', 2); return; } wonders.appear([], { x, z }); });
+  dev.toggle(K, '音楽室の肖像画', () => hasSeven('portrait'), (v) => setSeven('portrait', v));
   dev.toggle(K, '人体模型', () => hasSeven('doll'), (v) => setSeven('doll', v));
   dev.action(K, '人体模型を後ろに出す', () => { const x = P.x + Math.sin(P.yaw) * 4, z = P.z + Math.cos(P.yaw) * 4; if (level.blocked(Math.floor(x), Math.floor(z))) { toast('後ろが4mあいている所で使ってね', 2); return; } F.monsters = true; setSeven('doll', true); world.doll = { x, z, awake: true, moving: false, rest: 0, lost: 0 }; });
   dev.toggle(K, '勝手に鳴るピアノ', () => hasSeven('piano'), (v) => { setSeven('piano', v); if (!v && world.piano) world.piano.until = 0; });
@@ -963,6 +965,7 @@ async function boot(saved) {
     kage.sync(camera, dt);
     hanako.sync(camera, t);
     lurker.sync(camera, t);
+    if (playing && !world.flags.cleared && wonders.gaze(dt, P)?.first) toast('肖像画と目が合った！　視線が引っぱられる……物かげへ！', 3);
     wonders.sync(camera, t, dt, P, toast);
     boxes.sync(camera, t, dt, F.showItems);
     toolHud();
