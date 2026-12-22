@@ -150,6 +150,33 @@ export const corkCanvas = (seed) => canvas(48, 24, (g, r) => {
   }
 }, seed);
 
+// 本棚（1マス分）：5段に、背の色と高さがばらばらの本。ところどころ抜けている
+export const booksCanvas = (seed = 5) => canvas(24, 48, (g, r) => {
+  g.fillStyle = '#2e1f13'; g.fillRect(0, 0, 24, 48);
+  for (let k = 0; k < 5; k++) {
+    const base = 9 + k * 9.4;
+    g.fillStyle = '#120c08'; g.fillRect(1, Math.round(base) - 8, 22, 8);
+    for (let x = 1; x < 23;) {
+      const w = 1 + Math.floor(r() * 2), h = 4 + Math.floor(r() * 4);
+      if (r() > 0.16) { g.fillStyle = ['#5a2626', '#2b3f56', '#38503a', '#6a5a34', '#4a3a52', '#7a7264', '#35302c'][Math.floor(r() * 7)]; g.fillRect(x, Math.round(base) - h, Math.min(w, 23 - x), h); }
+      x += w;
+    }
+    g.fillStyle = '#4a3320'; g.fillRect(0, Math.round(base), 24, 1);
+  }
+}, seed);
+// 音楽室の肖像画：名前のない作曲家たち。目だけが妙にはっきりしている
+export const portraitCanvas = (seed) => canvas(16, 20, (g, r) => {
+  g.fillStyle = '#5c4524'; g.fillRect(0, 0, 16, 20);
+  g.fillStyle = '#1d1a16'; g.fillRect(1, 1, 14, 18);
+  const hair = ['#b9b3a4', '#3a2a1c', '#6b6458', '#241c16'][seed % 4];
+  g.fillStyle = hair; g.fillRect(4, 3, 8, 9); g.fillRect(3, 5, 10, 6);
+  g.fillStyle = '#a89478'; g.fillRect(5, 5, 6, 7);
+  g.fillStyle = '#e8e4d4'; g.fillRect(5, 7, 2, 1); g.fillRect(9, 7, 2, 1);
+  g.fillStyle = '#0a0808'; g.fillRect(6 - (seed % 2), 7, 1, 1); g.fillRect(10 - (seed % 2), 7, 1, 1);
+  g.fillStyle = '#5a3a30'; g.fillRect(7, 10, 2 + Math.floor(r() * 2), 1);
+  g.fillStyle = '#2a2622'; g.fillRect(3, 13, 10, 6); g.fillStyle = '#cfc8b8'; g.fillRect(7, 13, 2, 3);
+}, seed);
+
 export const exitSignCanvas = () => canvas(24, 8, (g) => {
   g.fillStyle = '#1fa65a'; g.fillRect(0, 0, 24, 8);
   g.fillStyle = '#e8fff0'; g.fillRect(2, 1, 1, 1); g.fillRect(2, 2, 2, 2); g.fillRect(1, 3, 1, 1); g.fillRect(4, 3, 1, 1);

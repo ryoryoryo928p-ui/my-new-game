@@ -3,14 +3,19 @@
 import * as THREE from '../vendor/three.module.js';
 import * as T from './tex.js';
 import { SPRITES, spriteCanvas } from './sprites.js';
+import { TUNE } from './tools.js';
 
-const SOLID = new Set(['#', 'W', 'E', 'S']);
+const SOLID = new Set(['#', 'W', 'E', 'S', 's']);
 const DOOR = new Set(['D', 'L']);
 
 export function buildLevel(scene, map, world) {
   const rows = map.rows, H = rows.length, W = rows[0].length;
   const WH = map.wallHeight || 3;
   const at = (x, y) => (y < 0 || y >= H || x < 0 || x >= W) ? '#' : rows[y][x];
+
+  // 階：どの z がどの階か（data を1枚にまとめるのは floors.js）
+  const floors = map.floors;
+  const floorOf = (z) => { let f = 0; floors.forEach((o, i) => { if (z >= o.y0 - 1) f = i; }); return f; };
 
   // どのマスがどの部屋か
   const roomGrid = new Int16Array(W * H).fill(-1);
@@ -50,6 +55,9 @@ export function buildLevel(scene, map, world) {
     cardboard: lam({ color: 0x8a6c44 }),
     partition: lam({ color: 0x8a9aa6 }),
     mirror: lam({ color: 0x8794a0, emissive: 0x151a20 }),
+    books: [1, 2, 3].map((s) => lam({ map: T.toTex(T.booksCanvas(s)) })),
+    onAir: lam({ color: 0x5a1010, emissive: 0xff2010, emissiveIntensity: 0 }),
+    red: lam({ color: 0x8a1c1c }),
     step: lam({ color: 0x6d6a62 }),
     lamp: lam({ color: 0xd8d8d0, emissive: 0xffffff, emissiveIntensity: 0 }),
     lampOn: lam({ color: 0xd8d8d0, emissive: 0xe8f0ff, emissiveIntensity: 0 }),
@@ -96,11 +104,11 @@ export function buildLevel(scene, map, world) {
   const floorMat = (x, y) => {
     const r = roomAt(x + 0.5, y + 0.5);
     if (!r || r.type === 'stairs') return M.corridor;
-    return { toilet: M.tile, entrance: M.concrete, science: M.tile, storage: M.concrete }[r.type] || M.wood;
+    return { toilet: M.tile, entrance: M.concrete, science: M.tile, broadcast: M.corridor, storage: M.concrete }[r.type] || M.wood;
   };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const c = at(x, y);
-    if (c === '#' || c === 'W') continue;
+    if (c === '#' || c === 'W' || c === 's') continue;   // s：下り階段は床がぬけている
     const mat = c === 'E' ? M.concrete : floorMat(x, y);
     if (!floorLists.has(mat)) floorLists.set(mat, []);
     floorLists.get(mat).push([x, y]);
@@ -166,21 +174,33 @@ export function buildLevel(scene, map, world) {
   }
   const doorAt = new Map(doors.map(d => [d.y * W + d.x, d]));
 
-  // ---------- 階段（今は上れない。2階・3階を足すときに、ここから次の階へつなぐ） ----------
-  for (const s of map.stairs || []) {
-    for (let k = 0; k < s.h; k++) {
-      const top = 1.6 * (k + 1) / s.h;       // 北に行くほど高い
-      const zRow = s.y + s.h - 1 - k;
-      box(M.step, s.x + s.w / 2, top / 2, zRow + 0.5, s.w, top, 1);
+  // ---------- 階段（対になる階段 link の前へ移る） ----------
+  const stairs = (map.stairs || []).map((s) => ({ ...s, foot: { x: Math.floor(s.x + s.w / 2), y: s.y + s.h } }));
+  for (const s of stairs) {
+    s.to = { label: s.to, foot: stairs.find((o) => o.id === s.link).foot };
+    const cx = s.x + s.w / 2, cz = s.y + s.h / 2, up = s.dir !== 'down';
+    for (let k = 0; k < s.h; k++) {          // 北に行くほど、上りは高く、下りは深く
+      const zRow = s.y + s.h - 1 - k, d = 1.6 * (k + 1) / s.h;
+      if (up) box(M.step, cx, d / 2, zRow + 0.5, s.w, d, 1);
+      else box(M.step, cx, -d - 0.5, zRow + 0.5, s.w, 1, 1);
     }
-    // 踊り場の先は暗い壁
-    box(M.darkMetal, s.x + s.w / 2, 2.3, s.y + 0.05, s.w, 1.4, 0.1);
-    // 手すり
-    box(M.metal, s.x - 0.05, 1.3, s.y + s.h / 2, 0.05, 0.05, s.h, 0);
+    if (up) {
+      box(M.darkMetal, cx, 2.3, s.y + 0.05, s.w, 1.4, 0.1);                       // 踊り場の先は暗い壁
+      box(M.metal, s.x - 0.05, 1.3, cz, 0.05, 0.05, s.h);                         // 手すり
+    } else {
+      for (const x of [s.x - 0.03, s.x + s.w + 0.03]) {                            // 穴のまわりの壁と手すり
+        box(M.concrete, x, -1.05, cz, 0.06, 2.1, s.h);
+        box(M.metal, x, 1.0, cz, 0.05, 0.05, s.h);
+        for (let k = 0; k <= 3; k++) box(M.metal, x, 0.5, s.y + s.h * k / 3, 0.04, 1.0, 0.04);
+      }
+      box(M.black, cx, -1.05, s.y + 0.03, s.w, 2.1, 0.06);
+      box(M.metal, cx, 1.0, s.y, s.w, 0.05, 0.05);
+    }
+    const o = s.to.foot;
     interactables.push({
-      x: s.x + s.w / 2, z: s.y + s.h + 0.2, r: 1.6,
-      label: () => '階段（' + (s.to || '上の階') + '）',
-      act: () => ({ sound: 'locked', msg: '2階はまだ準備中。上は真っ暗だ' }),
+      x: cx, z: s.y + s.h - 0.3, r: 2.1,       // key を付けない：移るのは自分だけなので、親に頼まなくてよい
+      label: () => `${s.to.label}へ${up ? '上がる' : '下りる'}`,
+      act: () => ({ warp: { x: o.x + 0.5, z: o.y + 1.1, yaw: Math.PI }, sound: 'stairs' }),
     });
   }
 
@@ -308,6 +328,75 @@ export function buildLevel(scene, map, world) {
         box(M.metal, x0 + 0.5, 0.2, z1 - 0.7, 0.4, 0.4, 0.4); solid(x0 + 0.25, z1 - 0.95, x0 + 0.75, z1 - 0.45);   // バケツ
         break;
       }
+      case 'library': {   // 本棚の迷路。形は部屋の shelves（'=' が本棚の1マス）
+        r.shelves.forEach((row, j) => [...row].forEach((ch, i) => {
+          if (ch !== '=') return;
+          box(M.books[(i * 5 + j * 3) % 3], x0 + i + 0.5, 1.1, z0 + j + 0.5, 1, 2.2, 1);
+          solid(x0 + i, z0 + j, x0 + i + 1, z0 + j + 1);
+        }));
+        for (let k = 0; k < 14; k++) {           // 床に落ちた本
+          const i = Math.floor(R() * r.w), j = Math.floor(R() * r.h);
+          if (r.shelves[j][i] === '=') continue;
+          box([M.brown, M.red, M.cabinet][k % 3], x0 + i + 0.2 + R() * 0.6, 0.03, z0 + j + 0.2 + R() * 0.6, 0.22, 0.05, 0.3, R() * 3);
+        }
+        break;
+      }
+      case 'music': {
+        board(r, '');
+        // グランドピアノ（前の左）といす
+        const px = x0 + 3.5, pz = z0 + 2;
+        box(M.black, px, 0.78, pz, 1.5, 0.3, 1.9); box(M.black, px - 0.95, 0.68, pz, 0.45, 0.12, 1.5);
+        box(M.white, px - 0.98, 0.75, pz, 0.24, 0.02, 1.3);
+        for (let k = 0; k < 9; k++) box(M.black, px - 0.92, 0.765, pz - 0.56 + k * 0.14, 0.13, 0.02, 0.05);
+        box(M.black, px + 0.1, 1.42, pz - 0.75, 1.3, 1.1, 0.04, 0.12);
+        for (const [dx, dz] of [[-0.6, -0.8], [-0.6, 0.8], [0.6, 0]]) box(M.black, px + dx, 0.32, pz + dz, 0.09, 0.64, 0.09);
+        box(M.darkWood, px - 1.6, 0.45, pz, 0.35, 0.08, 0.7); box(M.black, px - 1.6, 0.2, pz, 0.08, 0.4, 0.5);
+        solid(px - 1.8, pz - 0.95, px + 0.75, pz + 0.95);
+        landmarks.piano = { x: px, z: pz };
+        // いすと譜面台（いくつか倒れている）
+        for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
+          const x = x0 + 6.5 + i * 2, z = z0 + 1.5 + j * 2, fall = R() < 0.25;
+          if (fall) { box(M.deskTop, x, 0.2, z, 0.04, 0.38, 0.38, R()); box(M.metal, x + 0.2, 0.03, z, 0.4, 0.03, 0.03, R()); }
+          else {
+            box(M.deskTop, x, 0.42, z, 0.38, 0.03, 0.38); box(M.deskTop, x + 0.19, 0.68, z, 0.03, 0.35, 0.36);
+            for (const [dx, dz] of [[-0.16, -0.16], [0.16, -0.16], [-0.16, 0.16], [0.16, 0.16]]) box(M.metal, x + dx, 0.21, z + dz, 0.025, 0.42, 0.025);
+            if ((i + j) % 2) { box(M.metal, x - 0.5, 0.5, z, 0.03, 1, 0.03); box(M.darkMetal, x - 0.5, 1.05, z, 0.05, 0.3, 0.42); }
+          }
+          solid(x - 0.22, z - 0.22, x + 0.22, z + 0.22);
+        }
+        for (let k = 0; k < 5; k++) {            // うしろの壁の肖像画
+          const m = new THREE.Mesh(new THREE.PlaneGeometry(0.64, 0.8), lam({ map: T.toTex(T.portraitCanvas(k + 1)) }));
+          m.position.set(x1 - 0.02, 1.95, z0 + 2.2 + k * 1.15); m.rotation.y = -Math.PI / 2; scene.add(m);
+        }
+        break;
+      }
+      case 'broadcast': {
+        // 放送卓：左が西側、右が東側のスピーカーへつながっている
+        box(M.cabinet, cx, 0.4, z0 + 0.7, 5.4, 0.8, 0.8); box(M.darkMetal, cx, 0.85, z0 + 0.6, 5.4, 0.12, 0.7);
+        solid(cx - 2.7, z0 + 0.3, cx + 2.7, z0 + 1.1);
+        for (const mx of [cx - 1.4, cx + 1.4]) {
+          box(M.black, mx, 1.0, z0 + 0.65, 1.3, 0.2, 0.45);
+          for (let k = 0; k < 6; k++) box(k % 3 ? M.white : M.red, mx - 0.5 + k * 0.2, 1.12, z0 + 0.72, 0.06, 0.05, 0.06);
+          box(M.metal, mx, 1.28, z0 + 0.95, 0.02, 0.4, 0.02); box(M.darkMetal, mx, 1.5, z0 + 0.98, 0.07, 0.11, 0.07);
+        }
+        box(M.black, x1 - 0.35, 0.95, z0 + 3.4, 0.6, 1.9, 1.6); solid(x1 - 0.65, z0 + 2.6, x1, z0 + 4.2);     // 機械のラック
+        for (let k = 0; k < 6; k++) box(M.metal, x1 - 0.66, 0.35 + k * 0.27, z0 + 3.4, 0.03, 0.2, 1.4);
+        box(M.onAir, cx, 2.45, z0 + 0.06, 0.9, 0.28, 0.08);
+        box(M.brown, cx, 0.45, z0 + 1.9, 0.45, 0.08, 0.45); box(M.metal, cx, 0.22, z0 + 1.9, 0.06, 0.44, 0.06); solid(cx - 0.22, z0 + 1.68, cx + 0.22, z0 + 2.12);
+        for (const [side, name, mx] of [['west', '西側', cx - 1.4], ['east', '東側', cx + 1.4]]) {
+          interactables.push({
+            x: mx, z: z0 + 0.9, r: 1.6, key: 'bc-' + side, hold: TUNE.broadcast.hold, holdLabel: '放送のスイッチを入れている……',
+            label: () => world.time < (world.flags.bcReady || 0) ? '放送卓（まだ使えない）' : `${name}の廊下に放送を流す（長押し）`,
+            act: () => {
+              const wait = (world.flags.bcReady || 0) - world.time;
+              if (wait > 0) return { sound: 'locked', msg: `機械が熱くなっている。あと${Math.ceil(wait)}秒` };
+              world.flags.bcUntil = world.time + TUNE.broadcast.sec; world.flags.bcReady = world.time + TUNE.broadcast.cool;
+              return { broadcast: { side, name } };
+            },
+          });
+        }
+        break;
+      }
       case 'storage': {
         for (let k = 0; k < 9; k++) {
           const x = x0 + 0.5 + R() * (r.w - 1), z = z0 + 1.5 + R() * (r.h - 2), s = 0.4 + R() * 0.4;
@@ -322,7 +411,7 @@ export function buildLevel(scene, map, world) {
   // ---------- 廊下：掲示板・蛍光灯 ----------
   for (let x = 2; x < W - 2; x += 1) {
     // 北の壁（y=9 の行）で、扉でないところに掲示板
-    for (const [wy, face] of [[9, 1], [13, -1]]) {
+    for (const [wy, face] of floors.flatMap((f) => [[f.y0 + 9, 1], [f.y0 + 13, -1]])) {
       if (at(x, wy) !== '#' || at(x - 1, wy) !== '#' || at(x + 1, wy) !== '#') continue;
       if (at(x, wy + face) !== '.' && at(x, wy + face) !== 'P') continue;
       if ((x * 5 + wy) % 4 !== 0) continue;
@@ -334,20 +423,34 @@ export function buildLevel(scene, map, world) {
   }
   const lamps = [];
   for (let x = 4; x < W - 3; x += 5) {
-    box(M.lamp, x, WH - 0.04, 11.5, 1.2, 0.06, 0.18);
+    for (const f of floors) box(M.lamp, x, WH - 0.04, f.y0 + 11.5, 1.2, 0.06, 0.18);
   }
   for (const r of map.rooms) if (r.type !== 'stairs') box(M.lamp, r.x + r.w / 2, WH - 0.04, r.y + r.h / 2, 1.2, 0.06, 0.18);
+
+  // 壁のスピーカー（放送室から音が出る）
+  const speakers = map.speakers || [];
+  for (const s of speakers) { box(M.cabinet, s.x, 2.6, s.y - 1.4, 0.5, 0.35, 0.2); box(M.black, s.x, 2.6, s.y - 1.29, 0.36, 0.22, 0.03); }
+
+  // 点光源は、多いと重い。いまいる階の分だけを使いまわす（階を移ったら、置き場所を変える）
+  function lightPool(color, power, range, decay, spots) {
+    const n = Math.max(0, ...floors.map((_, i) => spots.filter((s) => s.floor === i).length));
+    const ls = Array.from({ length: n }, () => { const l = new THREE.PointLight(color, power, range, decay); scene.add(l); return l; });
+    return (floor) => {
+      const here = spots.filter((s) => s.floor === floor);
+      ls.forEach((l, i) => { const s = here[i]; if (s) l.position.set(s.x, s.y, s.z); else l.position.set(0, -50, 0); });
+      return ls;
+    };
+  }
 
   // ちらつく蛍光灯（廊下に1本だけ生きている）
   for (const L of map.lights || []) {
     const mesh = new THREE.Mesh(unit, M.lampOn.clone());
     mesh.scale.set(1.2, 0.06, 0.18); mesh.position.set(L.x, WH - 0.04, L.y);
     scene.add(mesh);
-    const pl = new THREE.PointLight(0xdfe8ff, 0, 9, 1.6);
-    pl.position.set(L.x, WH - 0.3, L.y);
-    scene.add(pl);
-    lamps.push({ mesh, pl, t: 0, on: false });
+    lamps.push({ mesh, pl: null, floor: L.floor, x: L.x, y: WH - 0.3, z: L.y, t: 0, on: false });
   }
+  const lampLights = lightPool(0xdfe8ff, 0, 9, 1.6, lamps);
+  const signSpots = [];
 
   // ---------- 非常口の誘導灯（ほんのり緑） ----------
   for (const s of map.signs || []) {
@@ -364,9 +467,16 @@ export function buildLevel(scene, map, world) {
     }
     m.position.set(s.x, ly, zz);
     scene.add(m);
-    const pl = new THREE.PointLight(0x30ff80, 0.6, 5, 2);
-    pl.position.set(s.x, ly - 0.2, zz);
-    scene.add(pl);
+    signSpots.push({ floor: s.floor, x: s.x, y: ly - 0.2, z: zz });
+  }
+  const signLights = lightPool(0x30ff80, 0.6, 5, 2, signSpots);
+  let litFloor = -1;
+  function lightFloor(f) {
+    if (f === litFloor) return;
+    litFloor = f; signLights(f);
+    const ls = lampLights(f); ls.forEach((l) => { l.intensity = 0; });
+    lamps.forEach((L) => { L.pl = null; });
+    lamps.filter((L) => L.floor === f).forEach((L, i) => { L.pl = ls[i]; });
   }
 
   // ---------- 隠れ場所（掃除用具ロッカー） ----------
@@ -453,15 +563,17 @@ export function buildLevel(scene, map, world) {
       const off = v.d.open * 0.9;
       if (v.horiz) v.mesh.position.x = v.d.x + 0.5 + off; else v.mesh.position.z = v.d.y + 0.5 + off;
     }
+    lightFloor(floorOf(camera.position.z));
+    M.onAir.emissiveIntensity = world.time < (world.flags.bcUntil || 0) ? 1.1 + Math.sin(t * 6) * 0.3 : 0;
     for (const L of lamps) {   // 不規則にちらつく（force：開発者モードで 'on' / 'off' に固定）
-      if (L.force) { L.on = L.force === 'on'; L.pl.intensity = L.on ? 2.2 : 0; L.mesh.material.emissiveIntensity = L.on ? 1.2 : 0; continue; }
+      if (L.force) { L.on = L.force === 'on'; if (L.pl) L.pl.intensity = L.on ? 2.2 : 0; L.mesh.material.emissiveIntensity = L.on ? 1.2 : 0; continue; }
       L.t -= dt;
       if (L.t <= 0) { L.on = !L.on; L.t = L.on ? 0.05 + Math.random() * (Math.random() < 0.2 ? 2 : 0.25) : 0.04 + Math.random() * (Math.random() < 0.3 ? 3 : 0.2); }
-      L.pl.intensity = L.on ? 2.2 : 0;
+      if (L.pl) L.pl.intensity = L.on ? 2.2 : 0;
       L.mesh.material.emissiveIntensity = L.on ? 1.2 : 0;
     }
     for (const b of billboards) b.rotation.y = Math.atan2(camera.position.x - b.position.x, camera.position.z - b.position.z);
   }
 
-  return { W, H, at, roomAt, blocked, enemyBlocked, doorAtCell, aabbs, interactables, hides, doors, lamps, start, update, map, landmarks };
+  return { W, H, at, roomAt, blocked, enemyBlocked, doorAtCell, aabbs, interactables, hides, doors, lamps, start, update, map, landmarks, stairs, speakers, floors, floorOf };
 }

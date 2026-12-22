@@ -88,6 +88,20 @@ export function box() { burst({ dur: 0.3, freq: 110, vol: 0.55, type: 'lowpass' 
 export function salt() { burst({ dur: 0.35, freq: 3500, slide: -1800, q: 1.2, vol: 0.22 }); }
 export function slash() { burst({ dur: 0.18, freq: 2200, slide: -1700, q: 3, vol: 0.3 }); burst({ dur: 0.1, freq: 700, vol: 0.2, delay: 0.1 }); }
 export function ward() { burst({ dur: 0.5, freq: 600, slide: 900, q: 6, vol: 0.18 }); burst({ dur: 0.9, freq: 1500, slide: -800, q: 8, vol: 0.1, delay: 0.1 }); }
+// 校内放送のチャイム（少し音がずれている）
+export function chime(vol = 1) {
+  if (!ac) return;
+  const t = ac.currentTime + 0.25;
+  burst({ dur: 0.25, freq: 1200, q: 0.8, vol: 0.12 * vol });
+  [659, 523, 587, 392].forEach((f, i) => {
+    for (const [m, v] of [[1, 0.16], [1.013, 0.08], [2.02, 0.04]]) {
+      const o = ac.createOscillator(), g = ac.createGain(), at = t + i * 0.75;
+      o.type = 'triangle'; o.frequency.setValueAtTime(f * m, at); o.frequency.linearRampToValueAtTime(f * m * 0.975, at + 1.3);
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(v * vol, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 1.3);
+      o.connect(g); g.connect(master); o.start(at); o.stop(at + 1.35);
+    }
+  });
+}
 export function curse() { burst({ dur: 2.2, freq: 140, slide: 60, q: 2, vol: 0.45, type: 'lowpass' }); burst({ dur: 1.6, freq: 1800, slide: -1400, q: 10, vol: 0.12, delay: 0.3 }); }
 export function guard() { burst({ dur: 0.4, freq: 2600, slide: -300, q: 12, vol: 0.28 }); burst({ dur: 0.3, freq: 3400, q: 14, vol: 0.2, delay: 0.1 }); }
 export function heal() { burst({ dur: 0.5, freq: 700, slide: 700, q: 4, vol: 0.12 }); }
