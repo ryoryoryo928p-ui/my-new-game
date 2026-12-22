@@ -164,6 +164,8 @@ const K = [
   pal:{g:'#b08a3a',d:'#6a5020',b:'#2a2418',f:'#c8b090',k:'#111',r:'#8a1a1a',w:'#e8e0d0'},
   art:['gggggggggggggg','gdddddddddddddg','gdbbbbbbbbbbdg','gdbbbkkkkbbbdg','gdbbkkkkkkbbdg','gdbbkffffkbbdg','gdbbfkffkfbbdg','gdbbffffffbbdg','gdbbfrwwrfbbdg','gdbbfrrrrfbbdg','gdbbbffffbbbdg','gdbbkkkkkkbbdg','gdbkkkkkkkkbdg','gdddddddddddddg','gggggggggggggg']},
  {g:'g3', id:'W', name:'二宮金次郎像', tag:'七不思議', make:'drawKinjiro', note:'夜の1階の廊下を歩きまわる。目が見えないので、止まっていれば通り過ぎる。足音を聞くと寄ってくる。', pal:{}, art:['.']},
+ {g:'g3', id:'Y7', name:'人体模型', tag:'七不思議', make:'drawDoll', note:'理科室にいる。見ていない間だけ近づいてくる。見ていれば止まる。',
+  pal:{}, art:['.']},
  {g:'g3', id:'X', name:'ひとりでに鳴るピアノの手', tag:'七不思議', make:'drawHand', zoom:5, note:'音楽室のピアノが鳴る間、鍵の上に白い手が出る。ふたを閉じると止まる。', pal:{}, art:['.']},
  {g:'g4', id:'K', name:'お清め塩', tag:'道具・3回', note:'右クリックで、前の影法師を払う。', zoom:5, pal:HPAL, art:HART.salt},
  {g:'g4', id:'L', name:'妖刀', tag:'道具・レア', note:'1回だけの切り札。花子さんは、ひるませるだけ。', zoom:5, pal:HPAL, art:HART.katana},
@@ -226,6 +228,23 @@ function drawRoam() {
   return c;
 }
 // 七不思議の姿（16×26）：おかっぱ、白い服、赤いスカート、目から赤い筋
+// 人体模型（18×34）：左半分は肌、右半分は皮がなく、筋肉と内臓が見える。目は片方だけ、まぶたがない
+function drawDoll(step = 0) {
+  const [c, g] = cv(18, 34);
+  const S = '#d8b79a', S2 = '#b8937a', M = '#a83a32', M2 = '#6e201c', W = '#e8e2d4', K = '#120c0c', O = '#c8787a', L = '#7a2a3a', I = '#c9a05a';
+  rect(g, S, 5, 1, 4, 8); rect(g, M, 9, 1, 4, 8); rect(g, M2, 11, 2, 1, 6);                 // 頭
+  rect(g, K, 6, 4, 2, 1); rect(g, W, 10, 3, 3, 3); rect(g, K, 11, 4, 1, 1);                // 目
+  rect(g, S2, 6, 7, 3, 1); rect(g, W, 9, 7, 3, 1); rect(g, K, 10, 7, 1, 1);                // 口（歯がむき出し）
+  rect(g, S2, 7, 9, 2, 2); rect(g, M2, 9, 9, 2, 2);
+  rect(g, S, 4, 11, 5, 11); rect(g, M2, 9, 11, 5, 11);                                     // 胴
+  for (let y = 12; y < 17; y += 2) rect(g, W, 9, y, 4, 1);                                 // あばら
+  rect(g, O, 10, 13, 2, 3); rect(g, L, 9, 17, 4, 2); rect(g, I, 9, 19, 4, 1); rect(g, O, 10, 20, 3, 1); rect(g, I, 11, 21, 2, 1);
+  rect(g, S, 2, 11, 2, 10); rect(g, S2, 2, 21, 2, 2);                                      // 腕
+  rect(g, M, 14, 11, 2, 10); rect(g, W, 15, 14, 1, 4); rect(g, M2, 14, 21, 2, 2);
+  rect(g, S, 5, 22, 3, step ? 9 : 11); rect(g, M, 10, 22, 3, step ? 11 : 9); rect(g, M2, 11, 23, 1, 7);   // 足
+  rect(g, S2, 4, step ? 31 : 33, 4, 1); rect(g, M2, 10, step ? 33 : 31, 4, 1);
+  return c;
+}
 function drawSeal() {
   const [c, g] = cv(16, 26);
   rect(g, C.hair, 3, 1, 10, 9); rect(g, C.hair, 2, 4, 2, 6); rect(g, C.hair, 12, 4, 2, 6);
@@ -265,7 +284,7 @@ function drawPlayer(shirt, back, down, tool) {
 }
 
 
-const MAKE = { skin1: () => drawPerson('#3e6cb0', false, false, null, '111'), skin2: () => drawPerson('#4f9a52', false, false, null, '222'), skin3: () => drawPerson('#c9a23a', false, false, null, '033'), drawKinjiro, drawHand, drawSeal, drawRoam, player0: () => drawPlayer('#b0413e', false, false, 'salt'), player1: () => drawPlayer('#3e6cb0', false, false, 'medkit'), player2: () => drawPlayer('#4f9a52', false, false, null), player3: () => drawPlayer('#c9a23a', false, false, 'rosary') };
+const MAKE = { drawDoll: () => drawDoll(), skin1: () => drawPerson('#3e6cb0', false, false, null, '111'), skin2: () => drawPerson('#4f9a52', false, false, null, '222'), skin3: () => drawPerson('#c9a23a', false, false, null, '033'), drawKinjiro, drawHand, drawSeal, drawRoam, player0: () => drawPlayer('#b0413e', false, false, 'salt'), player1: () => drawPlayer('#3e6cb0', false, false, 'medkit'), player2: () => drawPlayer('#4f9a52', false, false, null), player3: () => drawPlayer('#c9a23a', false, false, 'rosary') };
 const sprite = (k) => {
   if (k.make) return MAKE[k.make]();
   const a = pad(k.art), c = document.createElement('canvas'); c.width = a[0].length; c.height = a.length;
