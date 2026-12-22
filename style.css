@@ -260,3 +260,7 @@ body.voting #vote{display:flex}body.voting #hud,body.voting #prompt,body.voting 
 #verdict{color:#ffc0b0!important;font-size:15px}
 #events{list-style:none;margin:4px 0 0;padding:0;font-size:12px;color:#8f98a8;max-height:16vh;overflow:auto;text-align:left}
 #scores li b,#scores li .title{color:#ff9a8a}
+
+/* スキン */
+.skin-view{display:flex;gap:28px}.skin-view canvas{width:96px;height:192px;image-rendering:pixelated;background:#ffffff0d;border:1px solid #fff2;border-radius:6px}
+@media (max-height:620px){.skin-view canvas{width:56px;height:112px}#s-skin .menu button{padding:7px 0}#s-skin .msg{display:none}}

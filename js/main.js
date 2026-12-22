@@ -10,6 +10,7 @@ import { createItems } from './items.js';
 import { createBoxes } from './boxes.js';
 import { createHanako } from './hanako.js';
 import { createWonders } from './wonders.js';
+import { mySkin } from './skin.js';
 import { createHands } from './hands.js';
 import { TOOLS, TUNE, newBox } from './tools.js';
 import { createLife } from './life.js';
@@ -164,7 +165,7 @@ async function boot(saved) {
   }
   function myState() {
     camera.getWorldDirection(fwdV);
-    return { mv: P.life === 'ok' && P.moving > 0.3 ? (P.running ? 2 : 1) : 0, burnRate: 1 + EFFECT.burnBoost * power('light'), bat: P.inv.filter((it) => it.type === 'battery').length, usedBat: !!P.usedBattery, id: P.id, name: myName(), x: P.x, y: camera.position.y, z: P.z, fx: fwdV.x, fy: fwdV.y, fz: fwdV.z,
+    return { mv: P.life === 'ok' && P.moving > 0.3 ? (P.running ? 2 : 1) : 0, burnRate: 1 + EFFECT.burnBoost * power('light'), bat: P.inv.filter((it) => it.type === 'battery').length, usedBat: !!P.usedBattery, skin: mySkin(), id: P.id, name: myName(), x: P.x, y: camera.position.y, z: P.z, fx: fwdV.x, fy: fwdV.y, fz: fwdV.z,
       torch: torchOn && torch.intensity > 3, range: 12, angle: torch.angle,
       hidden: !!P.hiding || P.life === 'ghost', ghost: P.life === 'ghost', hideFront: P.hiding?.front, down: P.life !== 'ok', hp: P.hp, curse: !!P.curse, tool: P.box?.type || null };
   }

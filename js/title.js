@@ -7,6 +7,7 @@ import { netAvailable, hostRoom, joinRoom, cleanCode, MAX_PLAYERS } from './net.
 import { PLAYER_COLORS } from './others.js';
 import { openSettings } from './settings.js';
 import { cleanName, myName, setMyName } from './name.js';
+import { PARTS, mySkin, setMySkin, drawPerson } from './skin.js';
 import { ROLES, ROLE_KEYS, freeRole } from './missions.js';
 
 const $ = (id) => document.getElementById(id);
@@ -39,7 +40,16 @@ export function runTitle({ canContinue }) {
     $('m-cont').style.display = canContinue ? '' : 'none';
     $('m-cont').onclick = () => done({ mode: 'continue' });
     $('m-solo').onclick = () => show('s-stage');
-    $('m-skin').onclick = (e) => soon(e.currentTarget);
+    const drawSkin = () => {
+      for (const [id, back] of [['sk-front', false], ['sk-back', true]]) { const g = $(id).getContext('2d'); g.clearRect(0, 0, 16, 32); g.drawImage(drawPerson(PLAYER_COLORS.h, back, false, null, mySkin()), 0, 0); }
+      $('sk-parts').replaceChildren(...PARTS.map((part, i) => {
+        const b = document.createElement('button'), n = Number(mySkin()[i]);
+        b.textContent = `${part.name}：${part.list[n]}`;
+        b.onclick = () => { const s = [...mySkin()]; s[i] = String((n + 1) % part.list.length); setMySkin(s.join('')); drawSkin(); SND.click(); };
+        return b;
+      }));
+    };
+    $('m-skin').onclick = () => { drawSkin(); show('s-skin'); };
     $('m-set').onclick = () => openSettings();
     $('m-multi').classList.remove('dim');
     $('m-multi').onclick = () => {
