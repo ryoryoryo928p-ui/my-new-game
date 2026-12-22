@@ -2,15 +2,16 @@
 // 小さい地図と、大きい地図（部屋の名前つき）を切りかえられる。仲間は色つきの三角で、いつも出る。
 export function createMinimap(level, cv) {
   const SMALL = 3, BIG = 10, W = level.W, H = level.H;
+  let fl = 0, F = level.floors[0];   // いま描いている階（自分のいる階だけを出す）
   let S = SMALL, big = false;
   const g = cv.getContext('2d');
   const seen = new Uint8Array(W * H);
-  const resize = () => { S = big ? BIG : SMALL; cv.width = W * S; cv.height = H * S; };
+  const resize = () => { S = big ? BIG : SMALL; cv.width = W * S; cv.height = F.h * S; };
   resize();
   function setBig(v) {
     big = v; resize();
     // 大きい地図は、画面いっぱいに（縦横の比率はそのまま）
-    cv.style.width = v ? Math.floor(Math.min(innerWidth * 0.94, innerHeight * 0.84 * W / H)) + 'px' : '';
+    cv.style.width = v ? Math.floor(Math.min(innerWidth * 0.94, innerHeight * 0.84 * W / F.h)) + 'px' : '';
   }
 
   function reveal(px, pz, rad) {
@@ -31,17 +32,22 @@ export function createMinimap(level, cv) {
     const room = level.roomAt(P.x, P.z);
     reveal(P.x, P.z, 3.2);
     if (room && room.type !== 'stairs') for (let y = room.y - 1; y <= room.y + room.h; y++) for (let x = room.x - 1; x <= room.x + room.w; x++) if (x >= 0 && y >= 0 && x < W && y < H) seen[y * W + x] = 1;
+    const f = level.floorOf(P.z);
+    if (f !== fl) { fl = f; F = level.floors[f]; setBig(big); }
+    g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, cv.width, cv.height);
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    g.translate(0, -F.y0 * S);
+    for (let y = F.y0; y < F.y0 + F.h; y++) for (let x = 0; x < W; x++) {
       if (!seen[y * W + x]) continue;
       const c = level.at(x, y);
-      g.fillStyle = c === '#' ? '#4a4d55' : c === 'W' ? '#3a5a8a' : c === 'D' ? '#b08850' : c === 'L' ? '#a04040' : c === 'E' ? '#40a070' : c === 'S' ? '#777' : '#1d2026';
+      g.fillStyle = c === '#' ? '#4a4d55' : c === 'W' ? '#3a5a8a' : c === 'D' ? '#b08850' : c === 'L' ? '#a04040' : c === 'E' ? '#40a070' : c === 'S' || c === 's' ? '#777' : '#1d2026';
       g.fillRect(x * S, y * S, S, S);
     }
     // 大きい地図：行ったことのある部屋の名前
     if (big) {
       g.font = `bold ${S * 1.7}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
       for (const r of level.map.rooms || []) {
+        if (r.floor !== fl) continue;
         let any = false;   // 部屋のどこか1マスでも見えていたら、名前を出す
         for (let y = r.y; y < r.y + r.h && !any; y++) for (let x = r.x; x < r.x + r.w; x++) if (seen[y * W + x]) { any = true; break; }
         if (!any) continue;
@@ -51,9 +57,17 @@ export function createMinimap(level, cv) {
       }
     }
     // 開発者モード：ロッカーの場所
-    if (extra?.hides) { g.fillStyle = '#7fd0ff'; for (const h of level.hides) g.fillRect(h.x * S - 2, h.z * S - 2, 4, 4); }
+    if (extra?.hides) { g.fillStyle = '#7fd0ff'; for (const h of level.hides) if (level.floorOf(h.z) === fl) g.fillRect(h.x * S - 2, h.z * S - 2, 4, 4); }
     // 仲間（色つきの三角。倒れている人は赤くふちどる）
+    let away = 0;
     for (const f of extra?.friends || []) {
+      const ff = level.floorOf(f.z);
+      if (ff !== fl) {   // 別の階にいる仲間は、右上に色と階だけ
+        const u = big ? 16 : 9, x = cv.width - u * 3.4, y = F.y0 * S + 3 + away++ * (u + 3);
+        g.fillStyle = f.down ? '#ff3030' : f.color; g.fillRect(x, y, u, u);
+        g.fillStyle = '#fff'; g.font = `bold ${u}px sans-serif`; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(level.floors[ff].label, x + u + 2, y);
+        continue;
+      }
       const ang = Math.atan2(f.fx || 0, -(f.fz || 0));
       arrow(f.x, f.z, ang, big ? 7 : 3.6, f.color, f.down ? '#ff3030' : '#fff');
     }

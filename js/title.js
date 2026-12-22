@@ -1,6 +1,7 @@
 // タイトル画面：ロゴ → ソロ／マルチ／スキン → （ソロ）ステージ選択 ／（マルチ）ロビー。
 // 選んだら { mode, stage, map, net, welcome } を返す。
 import { STAGES } from './stages.js';
+import { loadStageMap } from './floors.js';
 import * as SND from './sound.js';
 import { netAvailable, hostRoom, joinRoom, cleanCode, MAX_PLAYERS } from './net.js';
 import { PLAYER_COLORS } from './others.js';
@@ -11,8 +12,8 @@ const PAGES_URL = 'https://ryoryoryo928p-ui.github.io/my-new-game/';
 
 export function runTitle({ canContinue }) {
   const maps = {};   // 選ぶ前にマップを読み込んでおく（選んですぐ始められるように）
-  STAGES.filter(s => s.ready).forEach(s => { maps[s.id] = fetch(s.map).then(r => r.json()); });
-  const mapOf = (s) => maps[s.id] || (maps[s.id] = fetch(s.map).then(r => r.json()));
+  STAGES.filter(s => s.ready).forEach(s => { maps[s.id] = loadStageMap(s); });
+  const mapOf = (s) => maps[s.id] || (maps[s.id] = loadStageMap(s));
 
   return new Promise((resolve) => {
     const show = (id) => {

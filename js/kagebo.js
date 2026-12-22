@@ -8,6 +8,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { KAGE } from './sprites.js';
 import { TUNE } from './tools.js';
+import { createPather } from './path.js';
 import { shear, segPlane, ANIMS } from './anim.js';
 
 const GLOW = { A: 'ex', B: 'e', C: 'ew' };   // 暗い中でも見える色の文字
@@ -32,9 +33,18 @@ function tex(c) {
 
 export function createKagebo(scene, level, world, hooks) {
   const views = new Map();   // id → 見た目（Three.js の物と、くずすための絵）
-  const opt = { count: 3, frozen: false, seeHidden: false };
+  const opt = { count: TUNE.kageCount, frozen: false, seeHidden: false };
   const mine = () => world.enemies.filter((e) => e.kind === 'kage');
   const repel = TUNE.curseRepel;
+  // 音のした場所への道（同じ場所を目ざす影法師で使いまわす。扉が開け閉めされるので、1秒ごとに作り直す）
+  const pather = createPather(level), fields = new Map();
+  function wayTo(x, z) {
+    const k = Math.floor(x) + ',' + Math.floor(z), f = fields.get(k);
+    if (f && world.time - f.at < 1 && world.time >= f.at) return f.dist;
+    if (fields.size > 8) fields.clear();
+    const dist = pather.field(x, z); fields.set(k, { dist, at: world.time });
+    return dist;
+  }
 
   function hitsFurniture(x, z, r) {
     for (const b of level.aabbs) {
@@ -163,15 +173,18 @@ export function createKagebo(scene, level, world, hooks) {
       // 音がしたほうを見に行く
       if (e.invest && !e.aware) {
         e.invest.t -= dt;
-        const ix = e.invest.x - e.x, iz = e.invest.z - e.z, id0 = Math.hypot(ix, iz);
-        if (id0 < 1.2 || e.invest.t < 0) e.invest = null;
-        else if (!opt.frozen) {
-          const nx = e.x + ix / id0 * def.speed * 0.9 * dt, nz = e.z + iz / id0 * def.speed * 0.9 * dt;
+        const id0 = Math.hypot(e.invest.x - e.x, e.invest.z - e.z);
+        if (e.invest.t < 0 || (id0 < 1.2 && !e.invest.stay)) e.invest = null;
+        else if (!opt.frozen && id0 >= 1.2) {
+          // 道があれば、角や開いた扉を通って向かう。なければ、まっすぐ近づく
+          const n = pather.next(wayTo(e.invest.x, e.invest.z), e.x, e.z);
+          const gx = n ? n.x + 0.5 : e.invest.x, gz = n ? n.y + 0.5 : e.invest.z, gl = Math.hypot(gx - e.x, gz - e.z) || 1;
+          const nx = e.x + (gx - e.x) / gl * def.speed * 0.9 * dt, nz = e.z + (gz - e.z) / gl * def.speed * 0.9 * dt;
           if (!blockedAt(nx, e.z, 0.28, e)) e.x = nx; else e.invest.t -= dt * 3;
           if (!blockedAt(e.x, nz, 0.28, e)) e.z = nz; else e.invest.t -= dt * 3;
           if (e.openedDoor) { events.push({ type: 'door', id: e.openedDoor }); e.openedDoor = null; }
-          if (!(tgt && dist < 5)) continue;
         }
+        if (e.invest && !(tgt && dist < 5)) continue;
       }
       if (!tgt) { e.aware = false; tgt = { x: e.x, z: e.z }; dist = 99; }
       const sees = dist < 14 && canSee(e.x, e.z, tgt.x, tgt.z);
@@ -249,6 +262,13 @@ export function createKagebo(scene, level, world, hooks) {
 
   // 音がした：近くの影法師が見に来る
   function noise(x, z, r) { for (const e of mine()) if (!e.dying && Math.hypot(e.x - x, e.z - z) < r) e.invest = { x, z, t: 8 }; }
+  // 校内放送：いまいる階のスピーカーへ引きつけて、鳴っている間そこにいさせる
+  function lure(spots, sec) {
+    for (const e of mine()) {
+      const s = spots.find((o) => o.floor === level.floorOf(e.z));
+      if (!e.dying && s) { e.invest = { x: s.x, z: s.y, t: sec, stay: true }; e.aware = false; e.lurk = null; }
+    }
+  }
   // 前方の細い範囲にいる影法師を払う（お清め塩・妖刀）。払った数を返す
   function banishCone(u, range, cosMin) {
     let n = 0;
@@ -287,5 +307,5 @@ export function createKagebo(scene, level, world, hooks) {
     world.respawn = world.respawn.filter((r) => !(r.kind === 'kage' && extra-- > 0));
   }
   const list = { get length() { return mine().length; }, map: (f) => mine().map(f), forEach: (f) => mine().forEach(f) };
-  return { list, opt, simulate, sync, spawnInFront, clear, setCount, noise, banishCone, expel };
+  return { list, opt, simulate, sync, spawnInFront, clear, setCount, noise, lure, banishCone, expel };
 }

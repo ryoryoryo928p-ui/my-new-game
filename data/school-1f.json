@@ -10,7 +10,7 @@
   "D": "引き戸",
   "L": "鍵のかかった引き戸",
   "E": "玄関のガラス戸（出口・今は開かない）",
-  "S": "階段（上の階へ）",
+  "S": "上り階段（上の階へ）",
   "P": "スタート位置"
  },
  "rows": [
@@ -168,28 +168,28 @@
  ],
  "stairs": [
   {
+   "id": "1W",
+   "link": "2W",
+   "dir": "up",
    "room": "stairW",
    "x": 2,
    "y": 2,
    "w": 4,
    "h": 6,
-   "up": "north",
-   "to": "2F"
+   "to": "2階"
   },
   {
+   "id": "1E",
+   "link": "2E",
+   "dir": "up",
    "room": "stairE",
    "x": 59,
    "y": 2,
    "w": 3,
    "h": 6,
-   "up": "north",
-   "to": "2F"
+   "to": "2階"
   }
  ],
- "floors": {
-  "2F": null,
-  "3F": null
- },
  "props": [
   {
    "sprite": "extinguisher",
@@ -282,11 +282,9 @@
    "key": "principal",
    "name": "校長室の鍵",
    "in": [
-    "staff",
-    "nurse",
-    "science",
-    "1-2",
-    "1-4"
+    "library",
+    "music",
+    "broadcast"
    ]
   },
   {
@@ -407,6 +405,19 @@
    "x": 20.3,
    "y": 21.4,
    "face": "e"
+  }
+ ],
+ "label": "1階",
+ "speakers": [
+  {
+   "side": "west",
+   "x": 6.5,
+   "y": 11.5
+  },
+  {
+   "side": "east",
+   "x": 55.5,
+   "y": 11.5
   }
  ]
 }

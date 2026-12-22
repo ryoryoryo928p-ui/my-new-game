@@ -4,6 +4,7 @@
 // ・状態は world.hanako（全員で同じ）。動かすのは親（simulate）、見た目を合わせるのは全員（sync）。
 import * as THREE from '../vendor/three.module.js';
 import { TUNE } from './tools.js';
+import { createPather } from './path.js';
 import { segPlane, shear, ANIMS } from './anim.js';
 
 const C = { hair: '#08080a', hair2: '#16161a', skin: '#c9c3ba', skin2: '#a9a49c', white: '#d8d6cf', red: '#a30c18', red2: '#6c0812', blood: '#c01020', black: '#050506', teeth: '#e8e4da' };
@@ -75,31 +76,12 @@ export function createHanako(scene, level, world, hooks = {}) {
   const seal = make(drawSeal(), 0.045, 0), roam = make(drawRoam(), 0.043, 0.28);
 
   function reset() { world.hanako = { form: 'sealed', x: SEAL.x, z: SEAL.z }; world.flags.curse = false; }
-  // ---- 経路：目標のマスから、通れるマスまでの距離（0.6秒ごとに作り直す）----
-  const W = level.W, H = level.H;
-  function passable(cx, cy) {
-    if (cx < 0 || cy < 0 || cx >= W || cy >= H) return false;
-    if (level.enemyBlocked(cx, cy)) { const d = level.doorAtCell(cx, cy); if (!d || d.key) return false; }
-    for (const b of level.aabbs) if (b.x1 > cx + 0.15 && b.x0 < cx + 0.85 && b.z1 > cy + 0.15 && b.z0 < cy + 0.85) return false;
-    return true;
-  }
-  function field(tx, tz) {
-    const dist = new Int16Array(W * H).fill(-1), q = [Math.floor(tz) * W + Math.floor(tx)];
-    dist[q[0]] = 0;
-    for (let i = 0; i < q.length; i++) {
-      const c = q[i], x = c % W, y = (c / W) | 0;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = x + dx, ny = y + dy, n = ny * W + nx;
-        if (nx < 0 || ny < 0 || nx >= W || ny >= H || dist[n] >= 0 || !passable(nx, ny)) continue;
-        dist[n] = dist[c] + 1; q.push(n);
-      }
-    }
-    return dist;
-  }
+  // ---- 経路（path.js）：扉を開けて、階段も使う。0.6秒ごとに作り直す ----
+  const W = level.W, H = level.H, pather = createPather(level), WAY = { doors: true, stairs: true };
   function farSpot(players, minD) {
     for (let k = 0; k < 300; k++) {
       const x = Math.floor(Math.random() * W), y = Math.floor(Math.random() * H);
-      if (!passable(x, y) || level.at(x, y) === 'D') continue;
+      if (!pather.passable(x, y, true) || level.at(x, y) === 'D') continue;
       const r = level.roomAt(x + 0.5, y + 0.5); if (r && r.type === 'stairs') continue;
       if (level.enemyBlocked(x, y)) continue;
       if (players.some((p) => Math.hypot(x + 0.5 - p.x, y + 0.5 - p.z) < minD)) continue;
@@ -121,6 +103,10 @@ export function createHanako(scene, level, world, hooks = {}) {
     Object.assign(h, { form: 'roam', x: s.x, z: s.z, mode: 'roam', lost: 0, stun: 0 }); pickTarget(h, players);
   }
   function stun(sec) { const h = world.hanako; if (h && h.form === 'roam') h.stun = Math.max(h.stun || 0, sec); }
+  function lure(spots, sec) {   // 放送：いまいる階のスピーカーへ
+    const h = world.hanako; if (!h || h.form !== 'roam') return;
+    const s = spots.find((o) => o.floor === level.floorOf(h.z)); if (s) h.lure = { x: s.x, z: s.y, t: sec };
+  }
   function banish(sec = T.gone) { const h = world.hanako; if (h && h.form === 'roam') { h.form = 'gone'; h.goneT = sec; } }
 
   function simulate(dt, players, enabled) {
@@ -142,23 +128,24 @@ export function createHanako(scene, level, world, hooks = {}) {
     }
     if (seen) { h.mode = 'chase'; h.lost = 0; h.chaseId = seen.p.id; }
     else if (h.mode === 'chase') { h.lost += dt; if (h.lost > T.lose) h.mode = 'roam'; }
-    const goal = h.mode === 'chase' ? (players.find((p) => p.id === h.chaseId) || tg) : tg;
+    // 校内放送が流れている間は、そちらへ引きつけられる（目の前の人を追っているときは別）
+    if (h.lure) { h.lure.t -= dt; if (h.lure.t <= 0) h.lure = null; }
+    const goal = h.mode !== 'chase' && h.lure ? h.lure : h.mode === 'chase' ? (players.find((p) => p.id === h.chaseId) || tg) : tg;
     // 経路
     pathT -= dt;
     const key = Math.floor(goal.x) + ',' + Math.floor(goal.z);
-    if (!path || pathT <= 0 || pathFor !== key) { path = field(goal.x, goal.z); pathT = 0.6; pathFor = key; }
-    const cx = Math.floor(h.x), cy = Math.floor(h.z), here = path[cy * W + cx];
-    let best = null, bd = here < 0 ? 1e9 : here;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue; const v = path[ny * W + nx]; if (v >= 0 && v < bd) { bd = v; best = [nx, ny]; } }
+    if (!path || pathT <= 0 || pathFor !== key) { path = pather.field(goal.x, goal.z, WAY); pathT = 0.6; pathFor = key; }
+    const here = path[Math.floor(h.z) * W + Math.floor(h.x)], best = pather.next(path, h.x, h.z, true);
     const sp = h.mode === 'chase' ? T.chase : T.roam;
-    if (best) {
-      const d = level.doorAtCell(best[0], best[1]);
+    if (best?.warp) { h.x = best.x + 0.5; h.z = best.y + 0.5; }   // 階段で別の階へ
+    else if (best) {
+      const d = level.doorAtCell(best.x, best.y);
       if (d && d.open < 0.9) { if (!d.target) { d.target = 1; ev.push({ type: 'door', id: d.id }); } }
       else {
-        const tx = best[0] + 0.5 - h.x, tz = best[1] + 0.5 - h.z, l = Math.hypot(tx, tz) || 1;
+        const tx = best.x + 0.5 - h.x, tz = best.y + 0.5 - h.z, l = Math.hypot(tx, tz) || 1;
         h.x += tx / l * sp * dt; h.z += tz / l * sp * dt; h.face = Math.atan2(tx, tz);
       }
-    } else if (here === 0 || Math.hypot(goal.x - h.x, goal.z - h.z) < 1.2) {
+    } else if ((here === 0 || Math.hypot(goal.x - h.x, goal.z - h.z) < 1.2) && goal !== h.lure) {
       const tx = goal.x - h.x, tz = goal.z - h.z, l = Math.hypot(tx, tz) || 1; h.x += tx / l * sp * dt; h.z += tz / l * sp * dt;
     }
     // 触れた
@@ -186,5 +173,5 @@ export function createHanako(scene, level, world, hooks = {}) {
       shear(roam.bm.geometry, t, sp, 3); shear(roam.gm.geometry, t, sp, 3);
     }
   }
-  return { reset, release, spawn, stun, banish, simulate, sync, opt, SEAL };
+  return { reset, release, spawn, stun, banish, lure, simulate, sync, opt, SEAL };
 }

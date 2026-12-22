@@ -15,6 +15,7 @@ import { createLife } from './life.js';
 import { createWorld, snapshotWorld, applyWorld } from './world.js';
 import { runTitle } from './title.js';
 import { STAGES } from './stages.js';
+import { loadStageMap } from './floors.js';
 import { createOthers, PLAYER_COLORS, PLAYER_NAMES } from './others.js';
 import * as KB from './keys.js';
 import { openSettings, settingsOpen } from './settings.js';
@@ -28,9 +29,9 @@ async function boot(saved) {
   if (choice.mode !== 'continue') saved = {};
   const net = choice.net || null;              // マルチのときだけ（host：部屋を作った人、guest：入った人）
   const isHost = net?.role === 'host', isGuest = net?.role === 'guest';
-  const stage = choice.stage || STAGES.find(s => s.map === saved.map) || STAGES[0];
-  const MAP_URL = stage.map;
-  const map = await (choice.map || fetch(MAP_URL).then(r => r.json()));
+  const stage = choice.stage || STAGES.find(s => s.maps?.join('+') === saved.map) || STAGES[0];
+  const MAP_URL = stage.maps.join('+');   // 続きから始めるときの目印
+  const map = await (choice.map || loadStageMap(stage));
 
   const canvas = $('view');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
@@ -89,6 +90,7 @@ async function boot(saved) {
     if (ev.type === 'lurk') SND.whisper(0);
     if (isHost) net.broadcast({ t: 'ev', ev });
     if (ev.type === 'door') SND.creak();
+    if (ev.type === 'broadcast') { SND.chime(); toast(`キーンコーン……　${ev.name}の廊下で放送が鳴っている`, 3); }
     if (ev.type === 'hanako') { if (isHost || !net) hanako.banish(); }   // 触れたら、しばらく消える（あとで別の場所に出る）
     if (ev.type === 'touch' && ev.player === P.id) {
       if (guardHit(false)) return;
@@ -191,14 +193,21 @@ async function boot(saved) {
   function interact() {
     if (!focus || won) return;
     if (focus.player) { net && reviveFriend(focus.player); return; }
-    if (focus.hold) { toast(player.touch ? '押し続けて開ける' : `${KB.first('use')} を長押しで開ける`, 1.2); return; }
+    if (focus.hold) { toast(player.touch ? 'ボタンを押し続ける' : `${KB.first('use')} を長押し`, 1.2); return; }
     doAct(focus);
   }
   function doAct(f) {
     if (isGuest && f.key) { net.send({ t: 'act', key: f.key, inv: P.inv, box: P.box }); return; }   // 子は親に頼む
     const res = f.act(P) || {};
     if (res.noise && !isGuest) kage.noise(res.noise.x, res.noise.z, res.noise.r);
+    if (res.broadcast) startBroadcast(res.broadcast);
     showResult(res);
+  }
+  // 放送室：スピーカーのある廊下へ、怪異を引きつける（世界を動かす親だけがする。音は全員に届く）
+  function startBroadcast(b) {
+    const spots = level.speakers.filter((s) => s.side === b.side);
+    kage.lure(spots, TUNE.broadcast.sec); hanako.lure(spots, TUNE.broadcast.sec);
+    onEvent({ type: 'broadcast', name: b.name });
   }
   // 長押し（助け起こす・箱を開ける）を始める。医療箱があれば、倒れた仲間はワンタッチで起こせる
   function startUse() {
@@ -213,10 +222,19 @@ async function boot(saved) {
     else if (res.sound === 'locked') SND.locked();
     else if (res.sound === 'box') SND.box();
     if (res.msg) toast(res.msg);
+    if (res.warp) takeStairs(res.warp);
     if (res.escape) win();
     if (res.hide) enterHide(res.hide);
     if (res.hideKey) { const h = level.hides.find((x) => x.state.id === res.hideKey); if (h) enterHide(h); }
     drawInv();
+  }
+  // 階段：暗転して、別の階の階段の前へ
+  function takeStairs(w) {
+    Object.assign(P, { x: w.x, z: w.z, yaw: w.yaw, pitch: 0 });
+    for (let k = 0; k < 4; k++) setTimeout(() => SND.step(false), k * 170);
+    const f = $('fade'); f.style.transition = 'none'; f.style.opacity = 1;
+    setTimeout(() => { f.style.transition = 'opacity .5s'; f.style.opacity = 0; }, 420);
+    toast(level.floors[level.floorOf(w.z)].label, 1.6);
   }
   // ---- ロッカーに隠れる ----
   let torchBeforeHide = true;
@@ -317,6 +335,8 @@ async function boot(saved) {
   dev.toggle(V, 'ロッカーの場所を地図に出す', () => F.showHides, (v) => { F.showHides = v; });
   dev.cycle(E, '廊下の蛍光灯', ['ちらつく', '点けっぱなし', '消す'], () => ({ on: '点けっぱなし', off: '消す' })[level.lamps[0]?.force] || 'ちらつく',
     (v) => level.lamps.forEach(L => { L.force = v === '点けっぱなし' ? 'on' : v === '消す' ? 'off' : null; }));
+  dev.action(E, '校内放送（西側）', () => { SND.initSound(); startBroadcast({ side: 'west', name: '西側' }); });
+  dev.action(E, '校内放送（東側）', () => { SND.initSound(); startBroadcast({ side: 'east', name: '東側' }); });
   dev.action(E, '遠くの物音を鳴らす', () => { SND.initSound(); SND.distant(); });
   dev.action(E, '懐中電灯をちらつかせる', () => { torchFlick = 0.34; F.noFlicker = false; });
   dev.action(E, '鍵の扉もぜんぶ開ける', () => level.doors.forEach(d => { if (!d.glass) d.target = 1; }));
@@ -421,7 +441,7 @@ async function boot(saved) {
     } else { holdT = 0; holdOf = null; if (!f) holding = false; }
     const on = holdT > 0;
     $('hold').style.display = on ? 'block' : 'none';
-    if (on) { $('holdbar').style.width = Math.min(100, holdT / need * 100) + '%'; $('holdtxt').textContent = f.player ? '助け起こしている……' : '箱を開けている……'; }
+    if (on) { $('holdbar').style.width = Math.min(100, holdT / need * 100) + '%'; $('holdtxt').textContent = f.player ? '助け起こしている……' : f.holdLabel; }
   }
   function reviveFriend(id) {
     if (isHost) net.send(id, { t: 'revive', by: P.id }); else net.send({ t: 'revive', target: id });
@@ -559,6 +579,7 @@ async function boot(saved) {
     const p = { id, inv: Array.isArray(m.inv) ? m.inv.slice(0, 4) : [], invMax: 4, box: m.box || null };
     const res = it.act(p) || {};
     if (res.noise) kage.noise(res.noise.x, res.noise.z, res.noise.r);
+    if (res.broadcast) startBroadcast(res.broadcast);
     const out = { sound: res.sound, msg: res.msg, escape: res.escape };
     if (res.hide) { res.hide.state.occupant = id; out.hideKey = res.hide.state.id; }
     net.send(id, { t: 'actres', res: out, inv: p.inv, box: p.box });
@@ -684,7 +705,7 @@ async function boot(saved) {
       if (focus) $('act').textContent = focus.player ? '助ける' : lb.startsWith('拾う') ? '拾う' : lb.startsWith('ロッカー') ? '隠れる' : lb.length > 4 ? '調べる' : lb;
       if (P.hiding) { $('act').textContent = '出る'; $('act').classList.add('on'); $('prompt').textContent = player.touch ? '' : `${KB.first('use')} / ${KB.first('exit')}：出る`; }
       const room = mini.draw(P, { hides: F.showHides, friends: others.list().map((f) => ({ x: f.x, z: f.z, fx: f.fx, fz: f.fz, down: f.down, color: PLAYER_COLORS[f.id] || '#888' })) });
-      const name = room ? room.name : '廊下';
+      const name = room ? room.name : level.floors[level.floorOf(P.z)].label + ' 廊下';
       if (name !== lastRoom) { lastRoom = name; $('where').textContent = name; if (room && room.type !== 'stairs') toast(name, 1.6); }
       distantT -= dt;
       if (distantT < 0) { SND.distant(); distantT = 20 + Math.random() * 40; }
