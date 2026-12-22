@@ -2,6 +2,7 @@
 // 置き場所と「拾われたか」は world.items（全員で共有）、だれが何を持っているかはプレイヤーごとの P.inv。
 import * as THREE from '../vendor/three.module.js';
 import { ITEM_ART, spriteCanvas } from './sprites.js';
+import { bump } from './missions.js';
 
 export function createItems(scene, level, world, map) {
   const views = new Map();
@@ -71,6 +72,7 @@ export function createItems(scene, level, world, map) {
       act: (p) => {
         if (p.inv.length >= p.invMax) return { sound: 'locked', msg: '持ち物がいっぱいで、拾えない' };
         it.taken = true; it.holder = p.id;
+        if (it.type === 'key') bump(world, p.id, 'keys');
         p.inv.push({ type: it.type, key: it.key, name: it.name, id: it.id });
         return { sound: 'pickup', msg: it.name + 'を拾った' };
       },

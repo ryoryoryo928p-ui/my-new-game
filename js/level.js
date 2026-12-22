@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three.module.js';
 import * as T from './tex.js';
 import { SPRITES, spriteCanvas } from './sprites.js';
 import { TUNE } from './tools.js';
+import { bump } from './missions.js';
 
 const SOLID = new Set(['#', 'W', 'E', 'S', 's']);
 const DOOR = new Set(['D', 'L']);
@@ -316,6 +317,7 @@ export function buildLevel(scene, map, world) {
         box(M.metal, x0 + 2, 0.36, z0 + 1.2, 1.2, 0.72, 0.6); box(M.deskTop, x0 + 2, 0.74, z0 + 1.2, 1.3, 0.04, 0.7); solid(x0 + 1.35, z0 + 0.85, x0 + 2.65, z0 + 1.55);
         box(M.white, x0 + 1.8, 0.77, z0 + 1.2, 0.3, 0.02, 0.22, 0.4); box(bottle[0], x0 + 2.4, 0.86, z0 + 1.05, 0.09, 0.2, 0.09); box(bottle[3], x0 + 2.52, 0.84, z0 + 1.15, 0.08, 0.16, 0.08);
         box(M.darkWood, x0 + 2, 0.45, z0 + 2.0, 0.36, 0.07, 0.36); box(M.metal, x0 + 2, 0.22, z0 + 2.0, 0.06, 0.44, 0.06); solid(x0 + 1.8, z0 + 1.8, x0 + 2.2, z0 + 2.2);
+        landmarks.nurse = { x: x0 + 2, z: z0 + 1.5 };
         // 点滴スタンド（ベッドのあいだ）
         box(M.metal, x1 - 2.3, 0.9, z0 + 2.7, 0.03, 1.8, 0.03); box(M.metal, x1 - 2.3, 1.78, z0 + 2.7, 0.3, 0.03, 0.03); box(M.metal, x1 - 2.3, 0.03, z0 + 2.7, 0.4, 0.04, 0.4);
         box(bottle[2], x1 - 2.18, 1.6, z0 + 2.7, 0.12, 0.24, 0.07); box(M.metal, x1 - 2.18, 1.2, z0 + 2.7, 0.008, 0.6, 0.008);
@@ -438,10 +440,11 @@ export function buildLevel(scene, map, world) {
           interactables.push({
             x: mx, z: z0 + 0.9, r: 1.6, key: 'bc-' + side, hold: TUNE.broadcast.hold, holdLabel: '放送のスイッチを入れている……',
             label: () => world.time < (world.flags.bcReady || 0) ? '放送卓（まだ使えない）' : `${name}の廊下に放送を流す（長押し）`,
-            act: () => {
+            act: (p) => {
               const wait = (world.flags.bcReady || 0) - world.time;
               if (wait > 0) return { sound: 'locked', msg: `機械が熱くなっている。あと${Math.ceil(wait)}秒` };
               world.flags.bcUntil = world.time + TUNE.broadcast.sec; world.flags.bcReady = world.time + TUNE.broadcast.cool;
+              if (p?.id) bump(world, p.id, 'broadcast');
               return { broadcast: { side, name } };
             },
           });
@@ -626,5 +629,10 @@ export function buildLevel(scene, map, world) {
     for (const b of billboards) b.rotation.y = Math.atan2(camera.position.x - b.position.x, camera.position.z - b.position.z);
   }
 
-  return { W, H, at, roomAt, blocked, enemyBlocked, doorAtCell, aabbs, interactables, hides, doors, lamps, start, update, map, landmarks, stairs, speakers, floors, floorOf, noItem };
+  // 玄関（ガラス扉）のまんなか
+  function exitPos() {
+    const g = world.doors.filter((d) => d.glass);
+    return g.length ? { x: g.reduce((a, d) => a + d.x + 0.5, 0) / g.length, y: g.reduce((a, d) => a + d.y + 0.5, 0) / g.length } : { x: start.x, y: start.z };
+  }
+  return { W, H, at, roomAt, blocked, enemyBlocked, doorAtCell, aabbs, interactables, hides, doors, lamps, start, update, map, landmarks, stairs, speakers, floors, floorOf, noItem, exit: exitPos() };
 }

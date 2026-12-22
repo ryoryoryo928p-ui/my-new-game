@@ -123,18 +123,18 @@ export function createKagebo(scene, level, world, hooks) {
         continue;
       }
       // だれかの懐中電灯が当たっているか
-      let lit = false;
+      let lit = false, litBy = null, rate = 1;
       for (const p of players) {
         if (!p.torch || Math.hypot(p.x - e.x, p.z - e.z) > p.range) continue;
         let tx = e.x - p.x, ty = h * 0.6 - p.y, tz = e.z - p.z; const l = Math.hypot(tx, ty, tz) || 1;
-        if ((tx * p.fx + ty * p.fy + tz * p.fz) / l > Math.cos(p.angle * 0.85) && canSee(p.x, p.z, e.x, e.z)) { lit = true; break; }
+        if ((tx * p.fx + ty * p.fy + tz * p.fz) / l > Math.cos(p.angle * 0.85) && canSee(p.x, p.z, e.x, e.z) && (!lit || (p.burnRate || 1) > rate)) { lit = true; litBy = p.id; rate = p.burnRate || 1; }
       }
       e.lit = lit;
       if (lit) {
         if (e.burn === 0 || !e.wasLit) events.push({ type: 'lit', id: e.id });
         e.wasLit = true;
-        e.burn += dt; e.aware = true;
-        if (e.burn > 1.3) { e.dying = 0.35; events.push({ type: 'kill', id: e.id }); }
+        e.burn += dt * rate; e.aware = true;
+        if (e.burn > 1.3) { e.dying = 0.35; events.push({ type: 'kill', id: e.id, by: litBy }); }
         continue;
       }
       e.wasLit = false;
