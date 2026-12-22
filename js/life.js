@@ -43,6 +43,13 @@ export function createLife(P, hooks) {
     P.life = 'ghost';
     hooks.onGhost?.();
   }
+  // 外へ出た人（先に脱出のとき）も、幽霊と同じように見て回るだけになる
+  function leave() {
+    if (P.life === 'ghost') return;
+    if (P.hiding) hooks.onForceExitHide?.();
+    P.life = 'ghost';
+    hooks.onGhost?.();
+  }
   function heal(n = MAX) { P.hp = Math.min(MAX, P.hp + n); }
 
   function update(dt) {
@@ -53,5 +60,5 @@ export function createLife(P, hooks) {
     const wait = opt.rule === 'team' ? opt.bleedOut : opt.soloWait;
     hooks.onDownTick?.(P.downT, wait, opt.rule);
   }
-  return { opt, damage, down, revive, respawn, ghost, heal, update, MAX };
+  return { opt, damage, down, revive, respawn, ghost, leave, heal, update, MAX };
 }

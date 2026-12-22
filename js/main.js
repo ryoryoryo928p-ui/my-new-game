@@ -20,7 +20,7 @@ import { loadStageMap } from './floors.js';
 import { cleanName, myName } from './name.js';
 import { createBots } from './bots.js';
 import { createKnock } from './knock.js';
-import { ROLES, EFFECT, MISSIONS, strength, freeRole, bump, deal, progress, results } from './missions.js';
+import { ROLES, EFFECT, MISSIONS, strength, freeRole, bump, deal, progress, results, BETRAY, RULE, dealTraitor, watchTraitor, activeTraitor, addLog } from './missions.js';
 import { createOthers, torchShadow, PLAYER_COLORS, PLAYER_NAMES } from './others.js';
 import * as KB from './keys.js';
 import { openSettings, settingsOpen } from './settings.js';
@@ -174,21 +174,83 @@ async function boot(saved) {
   function reportStat(k) { if (authority) bump(world, P.id, k); else net.send({ t: 'stat', k }); }
   const wasDown = new Set();
   function missionTick(states) {   // 親：倒れた回数、倉庫の一番乗り、配り忘れ、脱出の結果
+    const humans = states.filter((p) => !String(p.id).startsWith('b'));
+    if (world.betrayal === undefined && world.time > RULE.dealAfter) dealTraitor(world, humans.map((p) => p.id), choice.setting || 'random');
+    watchTraitor(world, states);
     const ids = states.map((p) => p.id);
     for (const id of ids) if (!(id in world.roles) && net) { const r = freeRole(world.roles); if (r) world.roles[id] = r; }
     deal(world, ids, !!net);
     for (const p of states) {
-      if (p.down && !wasDown.has(p.id)) { wasDown.add(p.id); bump(world, p.id, 'downs'); } else if (!p.down) wasDown.delete(p.id);
+      if (p.ghost) continue;
+      const who = p.name || PLAYER_NAMES[p.id] || 'だれか';
+      if (p.down && !wasDown.has(p.id)) { wasDown.add(p.id); bump(world, p.id, 'downs'); addLog(world, `${who}が倒れた`); } else if (!p.down && wasDown.delete(p.id)) addLog(world, `${who}が起き上がった`);
       if (!world.flags.firstStorage && !p.ghost && level.roomAt(p.x, p.z)?.id === 'storage') world.flags.firstStorage = p.id;
     }
-    if (world.flags.cleared && !world.results) world.results = results(world, states, level.exit);
+    const early = world.flags.early;
+    if (early && !world.flags.cleared) {   // 先に脱出：のこりは時間内に玄関へ
+      if (!early.logged) { early.logged = true; const by = states.find((p) => p.id === early.by); addLog(world, `${by?.name || PLAYER_NAMES[early.by] || 'だれか'}が、先に外へ出た`); }
+      for (const p of humans) if (!p.down && Math.hypot(p.x - level.exit.x, p.z - level.exit.y) < RULE.outRange) early.out[p.id] = 1;
+      if (world.time > early.until || humans.every((p) => early.out[p.id] || p.down)) world.flags.cleared = true;
+      else if (Math.random() < 0.02) kage.noise(level.exit.x, level.exit.y - 2, 40);   // 怪異が玄関に集まる
+    }
+    if (!world.flags.cleared || world.results) return;
+    // 脱出の前に「裏切り者はだれ？」の投票（裏切りありえる回で、先に脱出がなかったとき）
+    if (world.betrayal && !early && humans.length >= 2) {
+      const v = (world.vote ||= { until: world.time + RULE.voteSec, votes: {} });
+      if (world.time < v.until && !humans.every((p) => p.id in v.votes)) return;
+    }
+    world.results = results(world, humans, level.exit, world.vote?.votes);
+  }
+  // 投票の画面（全員）
+  let voteShown = false, myVote = null;
+  function voteHud() {
+    if (!world.vote || world.results) return;
+    if (!voteShown) {
+      voteShown = true; playing = false; holding = false; knock.close(); document.body.classList.add('voting');
+      if (document.pointerLockElement) document.exitPointerLock();
+      const list = [...netPlayers.filter((p) => p.id !== P.id && !String(p.id).startsWith('b')).map((p) => [p.id, p.name || PLAYER_NAMES[p.id] || 'なかま']), ['none', 'いない']];
+      $('vote-list').replaceChildren(...list.map(([id, name]) => {
+        const b = document.createElement('button'); b.textContent = name;
+        b.onclick = () => {
+          myVote = id;
+          if (authority) world.vote.votes[P.id] = id; else net.send({ t: 'vote', to: id });
+          for (const o of $('vote-list').children) o.classList.toggle('on', o === b);
+          $('vote-msg').textContent = '投票した。みんなを待っている……';
+        };
+        return b;
+      }));
+    }
+    $('vote-time').textContent = `あと${Math.max(0, Math.ceil(world.vote.until - world.time))}秒`;
+  }
+  // 裏切り：お知らせ、やめるボタン、先に脱出のカウントダウン
+  let btTold = false, earlyTold = false;
+  function betrayHud() {
+    const mine = activeTraitor(world)?.id === P.id;
+    document.body.classList.toggle('traitor', mine && !world.flags.cleared);
+    if (world.betrayal && playing && !btTold) { btTold = true; setTimeout(() => toast('この部屋には、裏切り者がいるかも（ゲームの中の裏切りです）', 4), 4500); }
+    const early = world.flags.early;
+    $('countdown').style.display = early && !world.flags.cleared ? 'block' : 'none';
+    if (!early) return;
+    const out = !!early.out[P.id];
+    if (!earlyTold) { earlyTold = true; SND.sting(); toast(out ? '先に外へ出た……' : `${nameOf(early.by)}が、先に外へ出た！　玄関へ急いで！`, 4); }
+    $('countdown').textContent = out ? `外に出た。のこり ${Math.max(0, Math.ceil(early.until - world.time))}秒` : `玄関へ！　あと ${Math.max(0, Math.ceil(early.until - world.time))}秒`;
+    if (out && !world.flags.cleared) { life.leave(); $('ghostinfo').firstChild.textContent = '🚪 外に出た（観戦中）'; }
+  }
+  function quitBetray() {
+    if (activeTraitor(world)?.id !== P.id) return;
+    if (authority) world.traitor.quit = true; else net.send({ t: 'quit' });
+    toast('裏切りをやめた。ふつうのミッションにもどる', 2.5);
+  }
+  for (const id of ['quit-bt', 'quit-hud']) {
+    $(id).addEventListener('click', (e) => { e.stopPropagation(); quitBetray(); });
+    $(id).addEventListener('pointerdown', (e) => e.stopPropagation());
   }
   let senseT = 0, missionShown = false;
   function roleHud(dt) {
     const role = world.roles?.[P.id], mine = progress(world, P.id);
     const txt = `${role ? '役目：' + ROLES[role].name + '　' : ''}${mine ? '🎯 ' + mine : ''}`;
     if ($('mission').textContent !== txt) $('mission').textContent = txt;
-    if (mine && !missionShown && playing) { missionShown = true; toast('あなたの秘密ミッション：' + MISSIONS[world.missions[P.id]].text, 4); }
+    if (mine && !missionShown && playing && (!net || world.betrayal !== undefined)) { missionShown = true; toast(activeTraitor(world)?.id === P.id ? mine : 'あなたの秘密ミッション：' + MISSIONS[world.missions[P.id]].text, 4); }
     // 鍵係：近くに鍵や電池があると知らせる
     const range = EFFECT.senseRange * power('key');
     const found = range > 0 && playing && P.life === 'ok' && world.items.some((it) => !it.taken && level.floorOf(it.z) === level.floorOf(P.z) && Math.hypot(it.x - P.x, it.z - P.z) < range);
@@ -213,7 +275,10 @@ async function boot(saved) {
   function showScores(list) {
     const esc = (t) => cleanName(t);
     $('scores').innerHTML = list.map((r, i) => `<li class="${r.id === P.id ? 'me' : ''}"><strong>${list.length > 1 && i === 0 ? '👑MVP ' : ''}${esc(r.name) || PLAYER_NAMES[r.id] || 'あなた'}</strong>`
-      + `<span>${r.role ? ROLES[r.role].name : '役目なし'}</span><span>${r.mission ? (r.done ? '○ ' : '× ') + MISSIONS[r.mission].text : ''}</span><em>${r.score}点</em></li>`).join('');
+      + `<span>${r.role ? ROLES[r.role].name : '役目なし'}</span><span>${r.betray ? '【裏切り】' + (r.done ? '○ ' : '× ') + BETRAY[r.betray].text : r.mission ? (r.done ? '○ ' : '× ') + MISSIONS[r.mission].text : ''}${r.titles?.length ? `　<span class="title">《${r.titles.join('・')}》</span>` : ''}</span><em>${r.score}点</em></li>`).join('');
+    const bad = list.find((r) => r.betray);
+    $('verdict').textContent = !world.betrayal ? '' : bad ? `裏切り者は ${cleanName(bad.name) || PLAYER_NAMES[bad.id]}　―　${bad.done ? '裏切り者の勝ち' : 'チームの勝ち'}` : '裏切り者は、いなかった';
+    $('events').replaceChildren(...(list.length > 1 ? world.log || [] : []).slice(-8).map((e) => { const li = document.createElement('li'); li.textContent = `${Math.floor(e.t / 60)}分${e.t % 60}秒　${e.text}`; return li; }));
   }
   let shake = 0;
   function hurt() {
@@ -248,7 +313,7 @@ async function boot(saved) {
       P.inv = []; P.box = null; P.curse = false; torchOn = false;
       ghostClip = P.noclip; P.noclip = true; holding = false;
       drawInv(); toolHud(); SND.whisper(0);
-      toast('……体が、軽い。幽霊になった', 3);
+      if (!world.flags.early?.out[P.id]) toast('……体が、軽い。幽霊になった', 3);
     },
     onRespawn: () => {
       if (document.body.classList.contains('ghost')) { document.body.classList.remove('ghost'); P.noclip = ghostClip; torchOn = P.battery > 0; drawInv(); }
@@ -273,6 +338,7 @@ async function boot(saved) {
   let wipeT = 0;
   function wipeCheck(dt) {
     const all = [myState(), ...remote.values()];
+    if (world.flags.early || world.flags.cleared) return;
     const botUp = bots.list().some((b) => !b.down);
     if (!all.every((p) => p.down) || (botUp && !all.every((p) => p.ghost))) { wipeT = 0; return; }
     if ((wipeT += dt) < 5) return;
@@ -411,6 +477,8 @@ async function boot(saved) {
     if (won) return;
     if (authority && !world.results) { world.flags.cleared = true; missionTick([myState(), ...remote.values()]); }
     if (!world.results) return;   // 入った人は、親から結果が届くのを待つ
+    document.body.classList.remove('voting');
+    if (world.flags.early && !world.flags.early.out[P.id]) { document.querySelector('#win h2').textContent = '取り残された'; document.querySelector('#win p').textContent = '玄関の戸が、目の前で閉まった。'; }
     showScores(world.results);
     won = true; playing = false;
     const sec = Math.round((performance.now() - startTime) / 1000);
@@ -772,6 +840,8 @@ async function boot(saved) {
       else if (m.t === 'tool') { if (m.box && TOOLS[m.box.type] && m.req) { const out = resolveTool(id, m.box, m.req); dispatchTarget(id, out); net.send(id, { t: 'toolres', res: out }); } }
       else if (m.t === 'bye') { heard.delete(id); net.conns.get(id)?.close(); if (net.conns.delete(id)) net.emit('leave', id); }
       else if (m.t === 'knock') hostKnock(m.r);
+      else if (m.t === 'vote') { if (world.vote) world.vote.votes[id] = String(m.to); }
+      else if (m.t === 'quit') { if (world.traitor?.id === id) world.traitor.quit = true; }
       else if (m.t === 'drop') items.drop(m.ids, m.x, m.z);
       else if (m.t === 'unhide') { const h = world.hides.find((x) => x.id === m.id); if (h && h.occupant === id) h.occupant = null; }
       else if (m.t === 'revive') { bump(world, id, 'revives'); if (bots.has(m.target)) bots.revive(m.target); else if (m.target === P.id) life.revive(id); else net.send(m.target, { t: 'revive', by: id }); }
@@ -825,7 +895,7 @@ async function boot(saved) {
     level.update(dt, t, camera);
     // 世界を動かす（マルチでは親だけ）→ 見た目を合わせる（全員）
     if (!isGuest) world.time += dt;
-    if (!isGuest && (!F.monsters || playing || dev.isOpen() || isHost)) {
+    if (!isGuest && !world.flags.cleared && (!F.monsters || playing || dev.isOpen() || isHost)) {
       const pl = playersForWorld();
       kage.simulate(dt, pl, F.monsters).forEach(onEvent);
       if (playing || isHost) hanako.simulate(dt, pl, F.monsters).forEach(onEvent);
@@ -840,6 +910,8 @@ async function boot(saved) {
     }
     if (authority && !world.results) missionTick([myState(), ...remote.values()]);
     roleHud(dt);
+    betrayHud();
+    voteHud();
     if (isHost) wipeCheck(dt);
     if (net) netTick(dt); else netPlayers = [myState(), ...bots.list()];
     others.update(netPlayers, P.id, camera, dt);

@@ -6,13 +6,13 @@
 <title>迷い人（試作）</title>
 <meta name="claude:search" content="夜の廃校の1階を一人称で歩き回るローポリ3Dホラーの試作。暗がりから近づく影法師に懐中電灯を当てて消し、鍵と電池を拾って玄関から脱出する。ロッカーに隠れてやり過ごすこともできる。PCはキーボードとマウス、スマホは指で操作する。懐中電灯で暗い教室や廊下、保健室や理科室を照らし、引き戸を開けて探索する。ドット絵の小物と、歩いた所だけ描かれる地図つき。">
 <!-- stamp:start（tools/stamp.py が書きかえる） -->
-<link rel="stylesheet" href="style.css?v=1222-1700">
-<script type="importmap">{"imports": {"./js/anim.js": "./js/anim.js?v=1222-1700", "./js/bots.js": "./js/bots.js?v=1222-1700", "./js/boxes.js": "./js/boxes.js?v=1222-1700", "./js/dev.js": "./js/dev.js?v=1222-1700", "./js/floors.js": "./js/floors.js?v=1222-1700", "./js/hanako.js": "./js/hanako.js?v=1222-1700", "./js/hands.js": "./js/hands.js?v=1222-1700", "./js/items.js": "./js/items.js?v=1222-1700", "./js/kagebo.js": "./js/kagebo.js?v=1222-1700", "./js/keys.js": "./js/keys.js?v=1222-1700", "./js/knock.js": "./js/knock.js?v=1222-1700", "./js/level.js": "./js/level.js?v=1222-1700", "./js/life.js": "./js/life.js?v=1222-1700", "./js/main.js": "./js/main.js?v=1222-1700", "./js/minimap.js": "./js/minimap.js?v=1222-1700", "./js/missions.js": "./js/missions.js?v=1222-1700", "./js/name.js": "./js/name.js?v=1222-1700", "./js/net.js": "./js/net.js?v=1222-1700", "./js/others.js": "./js/others.js?v=1222-1700", "./js/path.js": "./js/path.js?v=1222-1700", "./js/player.js": "./js/player.js?v=1222-1700", "./js/settings.js": "./js/settings.js?v=1222-1700", "./js/sound.js": "./js/sound.js?v=1222-1700", "./js/sprites.js": "./js/sprites.js?v=1222-1700", "./js/stages.js": "./js/stages.js?v=1222-1700", "./js/tex.js": "./js/tex.js?v=1222-1700", "./js/title.js": "./js/title.js?v=1222-1700", "./js/tools.js": "./js/tools.js?v=1222-1700", "./js/wonders.js": "./js/wonders.js?v=1222-1700", "./js/world.js": "./js/world.js?v=1222-1700", "./vendor/three.core.js": "./vendor/three.core.js?v=1222-1700", "./vendor/three.module.js": "./vendor/three.module.js?v=1222-1700"}}</script>
+<link rel="stylesheet" href="style.css?v=1222-1703">
+<script type="importmap">{"imports": {"./js/anim.js": "./js/anim.js?v=1222-1703", "./js/bots.js": "./js/bots.js?v=1222-1703", "./js/boxes.js": "./js/boxes.js?v=1222-1703", "./js/dev.js": "./js/dev.js?v=1222-1703", "./js/floors.js": "./js/floors.js?v=1222-1703", "./js/hanako.js": "./js/hanako.js?v=1222-1703", "./js/hands.js": "./js/hands.js?v=1222-1703", "./js/items.js": "./js/items.js?v=1222-1703", "./js/kagebo.js": "./js/kagebo.js?v=1222-1703", "./js/keys.js": "./js/keys.js?v=1222-1703", "./js/knock.js": "./js/knock.js?v=1222-1703", "./js/level.js": "./js/level.js?v=1222-1703", "./js/life.js": "./js/life.js?v=1222-1703", "./js/main.js": "./js/main.js?v=1222-1703", "./js/minimap.js": "./js/minimap.js?v=1222-1703", "./js/missions.js": "./js/missions.js?v=1222-1703", "./js/name.js": "./js/name.js?v=1222-1703", "./js/net.js": "./js/net.js?v=1222-1703", "./js/others.js": "./js/others.js?v=1222-1703", "./js/path.js": "./js/path.js?v=1222-1703", "./js/player.js": "./js/player.js?v=1222-1703", "./js/settings.js": "./js/settings.js?v=1222-1703", "./js/sound.js": "./js/sound.js?v=1222-1703", "./js/sprites.js": "./js/sprites.js?v=1222-1703", "./js/stages.js": "./js/stages.js?v=1222-1703", "./js/tex.js": "./js/tex.js?v=1222-1703", "./js/title.js": "./js/title.js?v=1222-1703", "./js/tools.js": "./js/tools.js?v=1222-1703", "./js/wonders.js": "./js/wonders.js?v=1222-1703", "./js/world.js": "./js/world.js?v=1222-1703", "./vendor/three.core.js": "./vendor/three.core.js?v=1222-1703", "./vendor/three.module.js": "./vendor/three.module.js?v=1222-1703"}}</script>
 <!-- stamp:end -->
 </head>
 <body class="title">
 <canvas id="view"></canvas><div id="hands"></div><div id="fade"></div>
-<div id="hud"><canvas id="mini"></canvas><div id="where"></div><div id="hp"></div><div id="ghostinfo">👻 幽霊（観戦中）<small>壁を抜けられる。E かクリック（スマホは「次の仲間」）で、仲間のところへ</small></div><div id="bat"><i id="batbar"></i></div><div id="inv"></div><div id="tool"></div><div id="mission"></div><div id="sense">🔑 近くに何かある</div></div>
+<div id="hud"><canvas id="mini"></canvas><div id="where"></div><div id="hp"></div><div id="ghostinfo">👻 幽霊（観戦中）<small>壁を抜けられる。E かクリック（スマホは「次の仲間」）で、仲間のところへ</small></div><div id="bat"><i id="batbar"></i></div><div id="inv"></div><div id="tool"></div><div id="mission"></div><div id="quit-hud">裏切りをやめる</div><div id="sense">🔑 近くに何かある</div></div>
 <div id="cross"></div><div id="hurt"></div><div id="hideov"></div><div id="downov"><p id="downmsg">倒れた……</p><p id="downsub"></p><b id="retry">スタートからやり直す</b></div>
 <div id="prompt"></div>
 <div id="hold"><i id="holdbar"></i><span id="holdtxt">助け起こしている……</span></div>
@@ -87,16 +87,18 @@
     <button class="back" data-to="s-menu">もどる</button>
   </div>
   <p id="hint2"></p>
-  <div id="ver">v1222-1700</div>
+  <div id="ver">v1222-1703</div>
 </div>
 <div class="zone" id="zl"></div><div class="zone" id="zr"></div>
 <div id="stick"><div id="knob"></div></div>
 <div id="gear" title="設定（キー配置）">⚙</div>
 <div id="fl" class="tb">🔦</div><div id="mp" class="tb">地図</div><div id="tl" class="tb">🎒</div><div id="gv" class="tb nonet">🔋</div><div id="dv" title="開発者モード（P）">🛠</div>
 <div id="dUp" class="fb">↑</div><div id="dDn" class="fb">↓</div><div id="devinfo"></div><div id="act">調べる</div>
-<div id="win"><h2>脱出した</h2><p>外の空気が、つめたい。</p><p id="wintime"></p><ul id="scores"></ul><b id="again">もう一度</b></div>
-<div id="paused"><p>止めています</p><b id="pause">クリックで再開</b><b id="pause-set">設定（キー配置）</b></div>
+<div id="win"><h2>脱出した</h2><p>外の空気が、つめたい。</p><p id="wintime"></p><p id="verdict"></p><ul id="scores"></ul><ul id="events"></ul><b id="again">もう一度</b></div>
+<div id="paused"><p>止めています</p><b id="pause">クリックで再開</b><b id="pause-set">設定（キー配置）</b><b id="quit-bt">裏切りをやめる</b></div>
+<div id="countdown"></div>
+<div id="vote"><h2>裏切り者はだれ？</h2><p id="vote-time"></p><div id="vote-list"></div><p id="vote-msg"></p></div>
 <script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/main.js?v=1222-1700"></script>
+<script type="module" src="js/main.js?v=1222-1703"></script>
 </body>
 </html>

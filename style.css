@@ -245,3 +245,18 @@ body.ghost #view{filter:saturate(.35) brightness(1.15) hue-rotate(10deg)}
   body.touch #tool{font-size:11px}
   body.touch #mission{max-width:240px;font-size:11px}
 }
+
+/* 裏切り・投票・出来事の記録 */
+#quit-bt{display:none!important}body.traitor #quit-bt{display:inline-block!important;margin-left:10px;border-color:#e0533f!important;color:#ffb0a0}
+#quit-hud{display:none;pointer-events:auto;margin-top:6px;width:max-content;font-size:12px;padding:5px 10px;border:1px solid #e0533f;border-radius:4px;background:#000a;color:#ffb0a0}
+body.touch.traitor #quit-hud{display:block}body.ghost #quit-hud{display:none}
+#countdown{display:none;position:fixed;left:50%;top:52px;transform:translateX(-50%);font-size:22px;letter-spacing:.1em;color:#ffd0c0;text-shadow:0 0 8px #f00,0 2px 4px #000;z-index:6;white-space:nowrap;pointer-events:none}
+#vote{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#000e;z-index:29;text-align:center}
+body.voting #vote{display:flex}body.voting #hud,body.voting #prompt,body.voting #cross,body.voting #hint,body.voting .tb,body.voting #act,body.voting .zone,body.voting #dv,body.voting #gear,body.voting #hands,body.voting #countdown,body.won #countdown{display:none!important}
+#vote h2{margin:0;letter-spacing:.2em;color:#e8e2d2}#vote p{margin:0;color:#b8bfcc;font-size:14px}
+#vote-list{display:flex;flex-direction:column;gap:8px;width:min(280px,80vw)}
+#vote-list button{font:inherit;font-size:17px;padding:11px;border:1px solid #fff5;border-radius:6px;background:#111a;color:#fff;cursor:pointer}
+#vote-list button.on{border-color:#ffd76a;color:#ffd76a}
+#verdict{color:#ffc0b0!important;font-size:15px}
+#events{list-style:none;margin:4px 0 0;padding:0;font-size:12px;color:#8f98a8;max-height:16vh;overflow:auto;text-align:left}
+#scores li b,#scores li .title{color:#ff9a8a}
