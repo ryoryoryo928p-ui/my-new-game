@@ -12,7 +12,7 @@ export function createWorld() {
     piano: null,    // ひとりでに鳴るピアノ { until, next }
     kinjiro: null,  // 二宮金次郎像 { form:'wait'|'walk', x, z, ... }
     hanako: null,   // 花子さん { form:'sealed'|'roam', x, z, ... }
-    seven: null,    // この回に出る七不思議（js/wonders.js の SEVEN から2〜3個）
+    seven: null,    // この回に出る七不思議（js/wonders.js の SEVEN から1〜2個）
     time: 0,        // 親が進める、世界の時計（秒）
     hides: [],      // 隠れ場所 { id, occupant }（だれが入っているか）
     flags: { cleared: false, curse: false },   // これから：脱出できたか など

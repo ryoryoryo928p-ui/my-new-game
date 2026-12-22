@@ -544,7 +544,6 @@ async function boot(saved) {
   dev.toggle(K, '二宮金次郎像', () => hasSeven('kinjiro'), (v) => setSeven('kinjiro', v));
   dev.action(K, '金次郎像を目の前に出す', () => { F.monsters = true; setSeven('kinjiro', true); const x = P.x - Math.sin(P.yaw) * 5, z = P.z - Math.cos(P.yaw) * 5; if (level.floorOf(z) !== 0 || level.blocked(Math.floor(x), Math.floor(z))) { toast('1階の、前が5mあいている所で使ってね', 2); return; } wonders.appear([], { x, z }); });
   dev.toggle(K, '勝手に鳴るピアノ', () => hasSeven('piano'), (v) => { setSeven('piano', v); if (!v && world.piano) world.piano.until = 0; });
-  dev.toggle(K, '動く石こう像', () => hasSeven('statue'), (v) => setSeven('statue', v));
   dev.action(E, 'ピアノを鳴らす', () => { F.monsters = true; setSeven('piano', true); wonders.play(); });
   const LF = '体力';
   dev.action(LF, '体力を満タン', () => { life.heal(); drawHp(); });
