@@ -1,4 +1,5 @@
 // ほかのプレイヤーの姿（マルチ）。ドット絵の人、頭の上のしるし、手の懐中電灯（光の筋と、遠くからも見える光の玉）。
+import { cleanName } from './name.js';
 import * as THREE from '../vendor/three.module.js';
 import { toTex } from './tex.js';
 import { toolSprite } from './hands.js';
@@ -43,7 +44,7 @@ function tagCanvas(color, text, alert) {
   g.fill(); g.stroke();
   g.beginPath(); g.moveTo(66, y + h); g.lineTo(80, 60); g.lineTo(94, y + h); g.closePath(); g.fill(); g.stroke();
   g.fillStyle = '#fff'; g.font = 'bold 22px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(text, 80, y + h / 2 + 1);
+  g.fillText(text, 80, y + h / 2 + 1, w - 12);
   return c;
 }
 function glowCanvas() {
@@ -73,7 +74,16 @@ const personTex = (color, tool) => ({
   front: toTex(personCanvas(color, false, false, tool)), back: toTex(personCanvas(color, true, false, tool)),
   dfront: toTex(personCanvas(color, false, true, tool)), dback: toTex(personCanvas(color, true, true, tool)),
 });
-export function createOthers(scene) {
+// 懐中電灯の影。小さめの影の地図で十分（画面も半分の解像度で描いている）
+export function torchShadow(light) {
+  light.castShadow = true;
+  light.shadow.mapSize.set(512, 512);
+  light.shadow.camera.near = 0.1;
+  light.shadow.bias = -0.004;
+  light.shadow.normalBias = 0.04;
+}
+
+export function createOthers(scene, reach) {
   const views = new Map();   // id → 見た目
   const coneGeo = coneGeometry();
   const glowTex = toTex(glowCanvas());
@@ -94,12 +104,12 @@ export function createOthers(scene) {
     scene.add(g);
     // 手の懐中電灯（ワールドに直接置く）
     const torch = new THREE.SpotLight(0xfff1d6, 14, 22, 0.42, 0.55, 1.4);
-    const tgt = new THREE.Object3D(); scene.add(torch, tgt); torch.target = tgt;
+    const tgt = new THREE.Object3D(); scene.add(torch, tgt); torch.target = tgt; torchShadow(torch);
     const cone = new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
     cone.renderOrder = 4; scene.add(cone);
     const lamp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, fog: false, transparent: true, depthWrite: false }));
     lamp.renderOrder = 6; scene.add(lamp);
-    return { id, g, mesh, tag, torch, tgt, cone, lamp, tex, color, toolKey: '', x: 0, y: 1.55, z: 0, s: null };
+    return { id, g, mesh, tag, torch, tgt, cone, lamp, tex, color, toolKey: '', nameKey: '', color, x: 0, y: 1.55, z: 0, s: null };
   }
   function dispose(v) {
     scene.remove(v.g, v.torch, v.tgt, v.cone, v.lamp);
@@ -121,6 +131,10 @@ export function createOthers(scene) {
       if (!seen.has(id)) { dispose(v); views.delete(id); continue; }
       const s = v.s;
       const k = Math.min(1, dt * 12);
+      const nm = cleanName(s.name);
+      if (nm !== v.nameKey) {   // 名前が届いた・変わったら、名札を描きなおす
+        v.nameKey = nm; v.tex.tag.dispose(); v.tex.tag = toTex(tagCanvas(v.color, nm || PLAYER_NAMES[id] || id, false));
+      }
       v.x += (s.x - v.x) * k; v.z += (s.z - v.z) * k; v.y += (s.y - v.y) * k;
       if ((s.tool || '') !== v.toolKey) {   // 持っている道具が変わったら、絵を描きなおす
         v.toolKey = s.tool || '';
@@ -144,7 +158,7 @@ export function createOthers(scene) {
       // 名札：遠いほど大きく、遠くからでも見える
       const sc = Math.max(1, dist * 0.1);
       v.tag.material.map = s.down ? v.tex.tagDown : v.tex.tag;
-      v.tag.scale.set(0.9 * sc, 0.36 * sc, 1);
+      v.tag.scale.set(1.15 * sc, 0.46 * sc, 1);
       v.tag.position.set(0, s.down ? 0.75 : H + 0.28 * sc, 0);
       // 手の懐中電灯：光の筋、光の玉、まわりを照らす光
       const on = !!s.torch && !hidden;
@@ -154,6 +168,11 @@ export function createOthers(scene) {
       v.torch.position.set(hx, hy, hz); v.tgt.position.set(hx + dir.x * 5, hy + dir.y * 5, hz + dir.z * 5);
       v.cone.visible = on; v.lamp.visible = on;
       v.cone.position.set(hx, hy, hz); v.cone.quaternion.setFromUnitVectors(Z, dir);
+      // 壁の手前で、光の筋を切る（体が壁ぎわでも抜けないように、体の位置から測る）
+      const flat = Math.hypot(dir.x, dir.z) || 1;
+      const far = (reach(v.x, v.z, dir.x / flat, dir.z / flat, CONE_LEN * flat + 0.3) - 0.3) / flat;
+      v.cone.scale.setScalar(Math.max(0.05, Math.min(1, far / CONE_LEN)));
+      v.cone.material.opacity = 1 - 0.85 * Math.max(0, facing) ** 2;   // こちらに向けられた筋は薄く（画面が白くならないように）
       v.lamp.position.set(hx, hy, hz);
       const lamS = 0.45 + dist * 0.035; v.lamp.scale.set(lamS, lamS, 1);
       v.lamp.material.opacity = 0.35 + 0.65 * Math.max(0, facing);   // こちらに向けているほど、まぶしく見える
