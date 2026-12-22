@@ -6,8 +6,8 @@
 <title>迷い人（試作）</title>
 <meta name="claude:search" content="夜の廃校の1階を一人称で歩き回るローポリ3Dホラーの試作。暗がりから近づく影法師に懐中電灯を当てて消し、鍵と電池を拾って玄関から脱出する。ロッカーに隠れてやり過ごすこともできる。PCはキーボードとマウス、スマホは指で操作する。懐中電灯で暗い教室や廊下、保健室や理科室を照らし、引き戸を開けて探索する。ドット絵の小物と、歩いた所だけ描かれる地図つき。">
 <!-- stamp:start（tools/stamp.py が書きかえる） -->
-<link rel="stylesheet" href="style.css?v=1222-1703">
-<script type="importmap">{"imports": {"./js/anim.js": "./js/anim.js?v=1222-1703", "./js/bots.js": "./js/bots.js?v=1222-1703", "./js/boxes.js": "./js/boxes.js?v=1222-1703", "./js/dev.js": "./js/dev.js?v=1222-1703", "./js/floors.js": "./js/floors.js?v=1222-1703", "./js/hanako.js": "./js/hanako.js?v=1222-1703", "./js/hands.js": "./js/hands.js?v=1222-1703", "./js/items.js": "./js/items.js?v=1222-1703", "./js/kagebo.js": "./js/kagebo.js?v=1222-1703", "./js/keys.js": "./js/keys.js?v=1222-1703", "./js/knock.js": "./js/knock.js?v=1222-1703", "./js/level.js": "./js/level.js?v=1222-1703", "./js/life.js": "./js/life.js?v=1222-1703", "./js/main.js": "./js/main.js?v=1222-1703", "./js/minimap.js": "./js/minimap.js?v=1222-1703", "./js/missions.js": "./js/missions.js?v=1222-1703", "./js/name.js": "./js/name.js?v=1222-1703", "./js/net.js": "./js/net.js?v=1222-1703", "./js/others.js": "./js/others.js?v=1222-1703", "./js/path.js": "./js/path.js?v=1222-1703", "./js/player.js": "./js/player.js?v=1222-1703", "./js/settings.js": "./js/settings.js?v=1222-1703", "./js/sound.js": "./js/sound.js?v=1222-1703", "./js/sprites.js": "./js/sprites.js?v=1222-1703", "./js/stages.js": "./js/stages.js?v=1222-1703", "./js/tex.js": "./js/tex.js?v=1222-1703", "./js/title.js": "./js/title.js?v=1222-1703", "./js/tools.js": "./js/tools.js?v=1222-1703", "./js/wonders.js": "./js/wonders.js?v=1222-1703", "./js/world.js": "./js/world.js?v=1222-1703", "./vendor/three.core.js": "./vendor/three.core.js?v=1222-1703", "./vendor/three.module.js": "./vendor/three.module.js?v=1222-1703"}}</script>
+<link rel="stylesheet" href="style.css?v=1222-1704">
+<script type="importmap">{"imports": {"./js/anim.js": "./js/anim.js?v=1222-1704", "./js/bots.js": "./js/bots.js?v=1222-1704", "./js/boxes.js": "./js/boxes.js?v=1222-1704", "./js/dev.js": "./js/dev.js?v=1222-1704", "./js/floors.js": "./js/floors.js?v=1222-1704", "./js/hanako.js": "./js/hanako.js?v=1222-1704", "./js/hands.js": "./js/hands.js?v=1222-1704", "./js/items.js": "./js/items.js?v=1222-1704", "./js/kagebo.js": "./js/kagebo.js?v=1222-1704", "./js/keys.js": "./js/keys.js?v=1222-1704", "./js/knock.js": "./js/knock.js?v=1222-1704", "./js/level.js": "./js/level.js?v=1222-1704", "./js/life.js": "./js/life.js?v=1222-1704", "./js/main.js": "./js/main.js?v=1222-1704", "./js/minimap.js": "./js/minimap.js?v=1222-1704", "./js/missions.js": "./js/missions.js?v=1222-1704", "./js/name.js": "./js/name.js?v=1222-1704", "./js/net.js": "./js/net.js?v=1222-1704", "./js/others.js": "./js/others.js?v=1222-1704", "./js/path.js": "./js/path.js?v=1222-1704", "./js/player.js": "./js/player.js?v=1222-1704", "./js/settings.js": "./js/settings.js?v=1222-1704", "./js/skin.js": "./js/skin.js?v=1222-1704", "./js/sound.js": "./js/sound.js?v=1222-1704", "./js/sprites.js": "./js/sprites.js?v=1222-1704", "./js/stages.js": "./js/stages.js?v=1222-1704", "./js/tex.js": "./js/tex.js?v=1222-1704", "./js/title.js": "./js/title.js?v=1222-1704", "./js/tools.js": "./js/tools.js?v=1222-1704", "./js/wonders.js": "./js/wonders.js?v=1222-1704", "./js/world.js": "./js/world.js?v=1222-1704", "./vendor/three.core.js": "./vendor/three.core.js?v=1222-1704", "./vendor/three.module.js": "./vendor/three.module.js?v=1222-1704"}}</script>
 <!-- stamp:end -->
 </head>
 <body class="title">
@@ -32,9 +32,16 @@
       <button id="m-cont">つづきから</button>
       <button id="m-solo">ソロ</button>
       <button id="m-multi" class="dim">マルチ<small></small></button>
-      <button id="m-skin" class="dim">スキン<small></small></button>
+      <button id="m-skin">スキン</button>
       <button id="m-set">設定</button>
     </nav>
+  </div>
+  <div class="scr" id="s-skin">
+    <p class="head">スキン</p>
+    <div class="skin-view"><canvas id="sk-front" width="16" height="32"></canvas><canvas id="sk-back" width="16" height="32"></canvas></div>
+    <nav class="menu" id="sk-parts"></nav>
+    <p class="msg">仲間の画面での姿。服の色は、部屋に入った順で決まる。</p>
+    <button class="back" data-to="s-menu">もどる</button>
   </div>
   <div class="scr" id="s-multi">
     <p class="head">マルチ</p>
@@ -87,7 +94,7 @@
     <button class="back" data-to="s-menu">もどる</button>
   </div>
   <p id="hint2"></p>
-  <div id="ver">v1222-1703</div>
+  <div id="ver">v1222-1704</div>
 </div>
 <div class="zone" id="zl"></div><div class="zone" id="zr"></div>
 <div id="stick"><div id="knob"></div></div>
@@ -99,6 +106,6 @@
 <div id="countdown"></div>
 <div id="vote"><h2>裏切り者はだれ？</h2><p id="vote-time"></p><div id="vote-list"></div><p id="vote-msg"></p></div>
 <script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/main.js?v=1222-1703"></script>
+<script type="module" src="js/main.js?v=1222-1704"></script>
 </body>
 </html>
