@@ -1,6 +1,6 @@
 // タイトル画面：ロゴ → ソロ／マルチ／スキン → （ソロ）ステージ選択 ／（マルチ）ロビー。
 // 選んだら { mode, stage, map, net, welcome } を返す。
-import { STAGES } from './stages.js';
+import { STAGES, GAME_TITLE } from './stages.js';
 import { loadStageMap } from './floors.js';
 import * as SND from './sound.js';
 import { netAvailable, hostRoom, joinRoom, cleanCode, MAX_PLAYERS } from './net.js';
@@ -30,6 +30,7 @@ export function runTitle({ canContinue }) {
     const done = (v) => { if (finished) return; finished = true; SND.initSound(); resolve(v); };
 
     // ロゴ：どこかを押すとメニューへ
+    for (const el of document.querySelectorAll('#start .logo')) el.textContent = GAME_TITLE;
     show('s-logo');
     $('s-logo').onclick = () => { SND.initSound(); show('s-menu'); };
 
