@@ -107,6 +107,17 @@ export function createHanako(scene, level, world, hooks = {}) {
     const h = world.hanako; if (!h || h.form !== 'roam') return;
     const s = spots.find((o) => o.floor === level.floorOf(h.z)); if (s) h.lure = { x: s.x, z: s.y, t: sec };
   }
+  // 個室をノックする音。near：まちがえたときは、すぐ近くまで来る
+  function knock(at, near) {
+    const h = world.hanako; if (!h || !world.flags.curse) return;
+    if (h.form === 'gone') { h.goneT = Math.min(h.goneT, near ? 1 : 4); return; }
+    h.lure = { x: at.x, z: at.z, t: 25, touch: true };
+    if (!near || Math.hypot(h.x - at.x, h.z - at.z) < 9) return;
+    const dist = pather.field(at.x, at.z, WAY), cells = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const d = dist[y * W + x]; if (d >= 7 && d <= 10 && level.floorOf(y) === level.floorOf(at.z) && !level.enemyBlocked(x, y)) cells.push({ x, y }); }
+    const c = cells[Math.floor(Math.random() * cells.length)];
+    if (c) { h.x = c.x + 0.5; h.z = c.y + 0.5; path = null; }
+  }
   function banish(sec = T.gone) { const h = world.hanako; if (h && h.form === 'roam') { h.form = 'gone'; h.goneT = sec; } }
 
   function simulate(dt, players, enabled) {
@@ -145,7 +156,7 @@ export function createHanako(scene, level, world, hooks = {}) {
         const tx = best.x + 0.5 - h.x, tz = best.y + 0.5 - h.z, l = Math.hypot(tx, tz) || 1;
         h.x += tx / l * sp * dt; h.z += tz / l * sp * dt; h.face = Math.atan2(tx, tz);
       }
-    } else if ((here === 0 || Math.hypot(goal.x - h.x, goal.z - h.z) < 1.2) && goal !== h.lure) {
+    } else if ((here === 0 || Math.hypot(goal.x - h.x, goal.z - h.z) < 1.2) && (goal !== h.lure || h.lure.touch)) {
       const tx = goal.x - h.x, tz = goal.z - h.z, l = Math.hypot(tx, tz) || 1; h.x += tx / l * sp * dt; h.z += tz / l * sp * dt;
     }
     // 触れた
@@ -173,5 +184,5 @@ export function createHanako(scene, level, world, hooks = {}) {
       shear(roam.bm.geometry, t, sp, 3); shear(roam.gm.geometry, t, sp, 3);
     }
   }
-  return { reset, release, spawn, stun, banish, lure, simulate, sync, opt, SEAL };
+  return { reset, release, spawn, stun, banish, lure, knock, simulate, sync, opt, SEAL };
 }

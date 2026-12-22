@@ -28,6 +28,7 @@ export function createBoxes(scene, level, world, map, sound) {
         else { x = r.x + r.w - 0.42; z = r.y + 0.5 + t * (r.h - 1); yaw = Math.PI / 2; }
         const key = Math.floor(x) + ',' + Math.floor(z);
         if (cells.has(key)) continue;
+        if (level.noItem.some((b) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1)) continue;
         if (level.aabbs.some((b) => x > b.x0 - 0.5 && x < b.x1 + 0.5 && z > b.z0 - 0.5 && z < b.z1 + 0.5)) continue;
         if (level.hides.some((h) => Math.hypot(h.x - x, h.z - z) < 1.6)) continue;
         if (level.doors.some((d) => Math.hypot(d.x + 0.5 - x, d.y + 0.5 - z) < 1.8)) continue;

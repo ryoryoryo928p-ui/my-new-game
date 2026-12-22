@@ -102,6 +102,15 @@ export function chime(vol = 1) {
     }
   });
 }
+// 扉をコンとたたく音（ボタンごとに少し高さがちがう）
+export function knock(i = 0) {
+  if (!ac) return;
+  burst({ dur: 0.09, freq: 500 + i * 130, q: 2, vol: 0.45 });
+  const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(150 + i * 45, t); o.frequency.exponentialRampToValueAtTime(70 + i * 20, t + 0.16);
+  g.gain.setValueAtTime(0.35, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.22);
+}
 export function curse() { burst({ dur: 2.2, freq: 140, slide: 60, q: 2, vol: 0.45, type: 'lowpass' }); burst({ dur: 1.6, freq: 1800, slide: -1400, q: 10, vol: 0.12, delay: 0.3 }); }
 export function guard() { burst({ dur: 0.4, freq: 2600, slide: -300, q: 12, vol: 0.28 }); burst({ dur: 0.3, freq: 3400, q: 14, vol: 0.2, delay: 0.1 }); }
 export function heal() { burst({ dur: 0.5, freq: 700, slide: 700, q: 4, vol: 0.12 }); }

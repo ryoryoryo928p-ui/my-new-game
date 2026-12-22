@@ -74,6 +74,7 @@ export function buildLevel(scene, map, world) {
     if (!batches.has(mat)) batches.set(mat, []);
     batches.get(mat).push(m4.clone());
   }
+  const noItem = [];   // 鍵・電池・箱を置かない場所（中に入れない個室など）
   const landmarks = {};   // 目印の場所（花子さんの個室など）
   const aabbs = [];   // 家具の当たり判定（床から見た四角）
   function solid(x0, z0, x1, z1) { aabbs.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1) }); }
@@ -367,6 +368,7 @@ export function buildLevel(scene, map, world) {
         box(M.partition, sx0 + 0.5 * Math.sin(ry), 0.9, hz + 0.5 * Math.cos(ry), 0.04, 1.6, 1.0, ry);
         solid(sx0 - 0.5, hz - 0.03, sx0 + 0.05, hz + 0.4);
         landmarks.hanako = { x: x1 - 1.0, z: zc(2) };
+        noItem.push({ x0: sx0 - 0.4, z0: z0 + 2.2, x1, z1: z0 + 2.35 + 3 * 1.3 + 0.1 });
         // 洗面台と鏡（西のかべ）
         for (let k = 0; k < 3; k++) {
           const z = z0 + 2.6 + k * 1.5;
@@ -624,5 +626,5 @@ export function buildLevel(scene, map, world) {
     for (const b of billboards) b.rotation.y = Math.atan2(camera.position.x - b.position.x, camera.position.z - b.position.z);
   }
 
-  return { W, H, at, roomAt, blocked, enemyBlocked, doorAtCell, aabbs, interactables, hides, doors, lamps, start, update, map, landmarks, stairs, speakers, floors, floorOf };
+  return { W, H, at, roomAt, blocked, enemyBlocked, doorAtCell, aabbs, interactables, hides, doors, lamps, start, update, map, landmarks, stairs, speakers, floors, floorOf, noItem };
 }
