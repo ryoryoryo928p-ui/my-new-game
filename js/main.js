@@ -19,6 +19,7 @@ import { loadStageMap } from './floors.js';
 import { cleanName, myName } from './name.js';
 import { createBots } from './bots.js';
 import { createKnock } from './knock.js';
+import { ROLES, EFFECT, MISSIONS, strength, freeRole, bump, deal, progress, results } from './missions.js';
 import { createOthers, torchShadow, PLAYER_COLORS, PLAYER_NAMES } from './others.js';
 import * as KB from './keys.js';
 import { openSettings, settingsOpen } from './settings.js';
@@ -135,6 +136,7 @@ async function boot(saved) {
     }
     if ((ev.type === 'touch' || ev.type === 'hanako') && bots.has(ev.player)) bots.hurt(ev.player, ev.type === 'hanako' ? TUNE.hanako.hit : 1);
     if (ev.type === 'lit') SND.hiss();
+    if (ev.type === 'kill' && ev.by && !isGuest) bump(world, ev.by, 'kills');
     if (ev.type === 'lurk') SND.whisper(0);
     if (isHost) net.broadcast({ t: 'ev', ev });
     if (ev.type === 'door') SND.creak();
@@ -157,9 +159,56 @@ async function boot(saved) {
   }
   function myState() {
     camera.getWorldDirection(fwdV);
-    return { id: P.id, name: myName(), x: P.x, y: camera.position.y, z: P.z, fx: fwdV.x, fy: fwdV.y, fz: fwdV.z,
+    return { burnRate: 1 + EFFECT.burnBoost * power('light'), bat: P.inv.filter((it) => it.type === 'battery').length, usedBat: !!P.usedBattery, id: P.id, name: myName(), x: P.x, y: camera.position.y, z: P.z, fx: fwdV.x, fy: fwdV.y, fz: fwdV.z,
       torch: torchOn && torch.intensity > 3, range: 12, angle: torch.angle,
       hidden: !!P.hiding, hideFront: P.hiding?.front, down: P.life !== 'ok', hp: P.hp, curse: !!P.curse, tool: P.box?.type || null };
+  }
+  // ---- 役目と秘密ミッション ----
+  const power = (role) => strength(world, P.id, role);
+  const authority = !isGuest;
+  function reportStat(k) { if (authority) bump(world, P.id, k); else net.send({ t: 'stat', k }); }
+  const wasDown = new Set();
+  function missionTick(states) {   // 親：倒れた回数、倉庫の一番乗り、配り忘れ、脱出の結果
+    const ids = states.map((p) => p.id);
+    for (const id of ids) if (!(id in world.roles) && net) { const r = freeRole(world.roles); if (r) world.roles[id] = r; }
+    deal(world, ids, !!net);
+    for (const p of states) {
+      if (p.down && !wasDown.has(p.id)) { wasDown.add(p.id); bump(world, p.id, 'downs'); } else if (!p.down) wasDown.delete(p.id);
+      if (!world.flags.firstStorage && level.roomAt(p.x, p.z)?.id === 'storage') world.flags.firstStorage = p.id;
+    }
+    if (world.flags.cleared && !world.results) world.results = results(world, states, level.exit);
+  }
+  let senseT = 0, missionShown = false;
+  function roleHud(dt) {
+    const role = world.roles?.[P.id], mine = progress(world, P.id);
+    const txt = `${role ? '役目：' + ROLES[role].name + '　' : ''}${mine ? '🎯 ' + mine : ''}`;
+    if ($('mission').textContent !== txt) $('mission').textContent = txt;
+    if (mine && !missionShown && playing) { missionShown = true; toast('あなたの秘密ミッション：' + MISSIONS[world.missions[P.id]].text, 4); }
+    // 鍵係：近くに鍵や電池があると知らせる
+    const range = EFFECT.senseRange * power('key');
+    const found = range > 0 && playing && P.life === 'ok' && world.items.some((it) => !it.taken && level.floorOf(it.z) === level.floorOf(P.z) && Math.hypot(it.x - P.x, it.z - P.z) < range);
+    $('sense').style.display = found ? 'block' : 'none';
+    senseT -= dt;
+    if (found && senseT <= 0) { senseT = 2.2; SND.ping(); }
+  }
+  // 救護係：保健室でハートを1つ回復（自分が満タンなら、そばの仲間）
+  function nurseSpot() {
+    const at = level.landmarks.nurse, max = Math.round(EFFECT.nurseUses * power('medic'));
+    if (!at || max <= 0) return [];
+    const left = max - (P.nurseUsed || 0);
+    return [{ x: at.x, z: at.z, r: 1.7, hid: 'nurse', hold: 2, holdLabel: '手当てをしている……', label: () => (left > 0 ? `保健室で手当てする（長押し・あと${left}回）` : '手当ての道具は、使いきった'), act: () => {
+      if (left <= 0) return { sound: 'locked' };
+      const friend = P.hp < P.hpMax ? null : others.list().find((f) => f && !f.down && f.hp < P.hpMax && Math.hypot(f.x - P.x, f.z - P.z) < 3);
+      if (P.hp >= P.hpMax && !friend) return { sound: 'locked', msg: 'いまは、手当てはいらなさそうだ' };
+      if (!friend) { life.heal(1); drawHp(); } else if (bots.has(friend.id)) bots.heal(friend.id); else sendTo(friend.id, { t: 'mheal', from: P.id });
+      P.nurseUsed = (P.nurseUsed || 0) + 1; reportStat('heals');
+      return { sound: 'heal', msg: friend ? '仲間の手当てをした' : 'ハートが1つ回復した' };
+    } }];
+  }
+  function showScores(list) {
+    const esc = (t) => cleanName(t);
+    $('scores').innerHTML = list.map((r, i) => `<li class="${r.id === P.id ? 'me' : ''}"><strong>${list.length > 1 && i === 0 ? '👑MVP ' : ''}${esc(r.name) || PLAYER_NAMES[r.id] || 'あなた'}</strong>`
+      + `<span>${r.role ? ROLES[r.role].name : '役目なし'}</span><span>${r.mission ? (r.done ? '○ ' : '× ') + MISSIONS[r.mission].text : ''}</span><em>${r.score}点</em></li>`).join('');
   }
   let shake = 0;
   function hurt() {
@@ -210,6 +259,7 @@ async function boot(saved) {
   if (!world.items.length && !isGuest) items.placeAll(net ? net.conns.size + 1 : 1);
   if (!world.boxes.length && !isGuest) boxes.placeAll(net ? net.conns.size + 1 : 1);
   if (!world.hanako && !isGuest) hanako.reset();   // 電池は、人数がふえた分だけふやす
+  if (authority && !Object.keys(world.roles).length) world.roles = { ...(choice.roles || {}) };
   if (net) life.opt.rule = 'team';   // マルチでは、倒れたら仲間を待つ   // 鍵や電池を、毎回ちがう場所に置く
   let fresh = false;   // 「もう一度」を押したら、次は最初から
   window.claude?.hot?.snapshot?.(() => (fresh || net) ? {} : ({
@@ -315,13 +365,16 @@ async function boot(saved) {
   function useBattery() {
     const i = P.inv.findIndex((it) => it.type === 'battery');
     if (i < 0) return false;
-    P.inv.splice(i, 1); P.battery = 100; drawInv(); SND.click(); toast('電池を入れかえた', 1.5);
+    P.inv.splice(i, 1); P.battery = 100; P.usedBattery = true; drawInv(); SND.click(); toast('電池を入れかえた', 1.5);
     return true;
   }
   // 脱出
   let won = false;
   function win() {
     if (won) return;
+    if (authority && !world.results) { world.flags.cleared = true; missionTick([myState(), ...remote.values()]); }
+    if (!world.results) return;   // 入った人は、親から結果が届くのを待つ
+    showScores(world.results);
     won = true; playing = false;
     const sec = Math.round((performance.now() - startTime) / 1000);
     $('wintime').textContent = `かかった時間　${Math.floor(sec / 60)}分${sec % 60}秒`;
@@ -469,7 +522,7 @@ async function boot(saved) {
   function findFocus() {
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
     let best = null, bestD = 9;
-    for (const it of [...level.interactables, ...items.interactables(), ...boxes.interactables(), ...knockSpots(), ...friendTargets()]) {
+    for (const it of [...level.interactables, ...items.interactables(), ...boxes.interactables(), ...knockSpots(), ...nurseSpot(), ...friendTargets()]) {
       const dx = it.x - P.x, dz = it.z - P.z, d = Math.hypot(dx, dz);
       if (d > (it.r || 1.7)) continue;
       if ((dx * fx + dz * fz) / (d || 1) < 0.45) continue;
@@ -492,7 +545,7 @@ async function boot(saved) {
   function updateHold(dt) {
     const f0 = (P.life === 'ok' && !P.hiding && playing) ? focus : null;
     const f = f0 && (f0.player || f0.hold) ? f0 : null;
-    const need = f ? (f.player ? TUNE.reviveSec : f.hold) : 1, id = f ? (f.player || f.key) : null;
+    const need = f ? (f.player ? TUNE.reviveSec * (1 - EFFECT.reviveCut * power('medic')) : f.hold) : 1, id = f ? (f.player || f.key || f.hid) : null;
     if (holding && f) {
       if (holdOf !== id) { holdOf = id; holdT = 0; }
       holdT += dt;
@@ -503,6 +556,7 @@ async function boot(saved) {
     if (on) { $('holdbar').style.width = Math.min(100, holdT / need * 100) + '%'; $('holdtxt').textContent = f.player ? '助け起こしている……' : f.holdLabel; }
   }
   function reviveFriend(id) {
+    if (authority) bump(world, P.id, 'revives');
     if (bots.has(id)) bots.revive(id); else if (isHost) net.send(id, { t: 'revive', by: P.id }); else net.send({ t: 'revive', target: id });
     SND.rise(); toast('仲間を助け起こした', 1.6);
   }
@@ -510,6 +564,7 @@ async function boot(saved) {
 
   // ---- 電池をわたす（マルチ）----
   function sendTo(id, msg) {
+    if (isHost && msg.t === 'giveres' && msg.ok) bump(world, id, 'gives');
     if (id === P.id) { routeGive(msg); return; }
     if (isHost) net.send(id, msg); else net.send({ t: 'fwd', to: id, m: msg });
   }
@@ -519,7 +574,8 @@ async function boot(saved) {
       if (P.inv.length >= P.invMax) { sendTo(m.from, { t: 'giveres', ok: false, item: m.item, from: P.id }); toast('持ち物がいっぱいで、受け取れなかった', 2); return; }
       P.inv.push(m.item); drawInv(); SND.pickup(); toast(`${nameOf(m.from)}から「${m.item.name}」をもらった`, 2.4);
       sendTo(m.from, { t: 'giveres', ok: true, from: P.id });
-    } else if (m.t === 'giveres') {
+    } else if (m.t === 'mheal') { life.heal(1); drawHp(); SND.heal(); toast('仲間が手当てしてくれた', 2); }
+    else if (m.t === 'giveres') {
       if (m.ok) toast('わたした', 1.4); else { P.inv.push(m.item); drawInv(); toast('相手の持ち物がいっぱいで、わたせなかった', 2.2); }
     }
   }
@@ -584,13 +640,13 @@ async function boot(saved) {
     const use = () => { box.uses--; if (box.uses <= 0) out.box = null; };
     switch (box.type) {
       case 'salt': {
-        const n = kage.banishCone(a, TUNE.saltRange, TUNE.saltCos); box.cd = TUNE.saltCool; out.sound = 'salt';
+        const n = kage.banishCone(a, TUNE.saltRange, TUNE.saltCos); if (n) bump(world, uid, 'kills', n); box.cd = TUNE.saltCool; out.sound = 'salt';
         if (n > 0) { use(); out.msg = `塩で影法師を払った${out.box ? `（残り${box.uses}）` : '（塩がなくなった）'}`; } else out.msg = '塩をまいた……何もいない';
         break;
       }
       case 'katana': {
         out.sound = 'slash'; out.box = null;
-        const n = kage.banishCone(a, TUNE.katanaRange, 0.3);
+        const n = kage.banishCone(a, TUNE.katanaRange, 0.3); if (n) bump(world, uid, 'kills', n);
         const h = world.hanako;
         let stunned = false;
         if (h?.form === 'roam') { const dx = h.x - a.x, dz = h.z - a.z, d = Math.hypot(dx, dz); if (d < TUNE.katanaRange + 0.5 && (dx * a.fx + dz * a.fz) / (d || 1) > 0.2) { hanako.stun(TUNE.stunSec); stunned = true; } }
@@ -620,6 +676,7 @@ async function boot(saved) {
   function dispatchTarget(uid, out) {   // 親が、ほかの人への効き目を届ける
     for (const [k, t] of [['reviveId', 'revive'], ['healId', 'heal']]) {
       const to = out[k]; if (!to || to === uid) continue;
+      if (t === 'revive') bump(world, uid, 'revives');
       if (bots.has(to)) { if (t === 'revive') bots.revive(to); else bots.heal(to); }
       else if (to === P.id) { if (t === 'revive') life.revive(uid); else { life.heal(life.MAX); drawHp(); } }
       else net?.send(to, t === 'revive' ? { t: 'revive', by: uid } : { t: 'heal' });
@@ -660,12 +717,13 @@ async function boot(saved) {
     net.on('msg', (id, m) => {
       if (m.t === 'me') { remote.set(id, { ...m.s, id }); heard.set(id, performance.now()); }
       else if (m.t === 'act') hostAct(id, m);
-      else if (m.t === 'fwd') { if (m.to === P.id) routeGive(m.m); else net.send(m.to, m.m); }
+      else if (m.t === 'stat') { if (['heals'].includes(m.k)) bump(world, id, m.k); }
+      else if (m.t === 'fwd') { if (m.m.t === 'giveres' && m.m.ok) bump(world, m.to, 'gives'); if (m.to === P.id) routeGive(m.m); else net.send(m.to, m.m); }
       else if (m.t === 'tool') { if (m.box && TOOLS[m.box.type] && m.req) { const out = resolveTool(id, m.box, m.req); dispatchTarget(id, out); net.send(id, { t: 'toolres', res: out }); } }
       else if (m.t === 'bye') { heard.delete(id); net.conns.get(id)?.close(); if (net.conns.delete(id)) net.emit('leave', id); }
       else if (m.t === 'knock') hostKnock(m.r);
       else if (m.t === 'unhide') { const h = world.hides.find((x) => x.id === m.id); if (h && h.occupant === id) h.occupant = null; }
-      else if (m.t === 'revive') { if (bots.has(m.target)) bots.revive(m.target); else if (m.target === P.id) life.revive(id); else net.send(m.target, { t: 'revive', by: id }); }
+      else if (m.t === 'revive') { bump(world, id, 'revives'); if (bots.has(m.target)) bots.revive(m.target); else if (m.target === P.id) life.revive(id); else net.send(m.target, { t: 'revive', by: id }); }
     });
   }
   if (isGuest) {
@@ -680,7 +738,7 @@ async function boot(saved) {
         $('room').textContent = '部屋コード ' + net.code + '　' + m.players.length + '人';
       } else if (m.t === 'actres') { P.inv = m.inv; P.box = m.box || null; showResult(m.res); toolHud(); }
       else if (m.t === 'toolres') applyToolRes(m.res);
-      else if (m.t === 'give' || m.t === 'giveres') routeGive(m);
+      else if (m.t === 'give' || m.t === 'giveres' || m.t === 'mheal') routeGive(m);
       else if (m.t === 'heal') { life.heal(life.MAX); drawHp(); SND.heal(); toast('仲間の医療箱で、ハートが回復した', 2); }
       else if (m.t === 'ev') onEvent(m.ev);
       else if (m.t === 'revive') life.revive(m.by);
@@ -726,9 +784,11 @@ async function boot(saved) {
       ev2.forEach(onEvent);
       if (bots.count()) life.opt.rule = 'team';   // 仲間がいるときは、倒れたら助けを待つ
     }
+    if (authority && !world.results) missionTick([myState(), ...remote.values()]);
+    roleHud(dt);
     if (net) netTick(dt); else netPlayers = [myState(), ...bots.list()];
     others.update(netPlayers, P.id, camera, dt);
-    if (world.flags.cleared && !won) win();   // だれかが玄関を開けたら、全員で脱出
+    if (world.flags.cleared && world.results && !won) win();   // だれかが玄関を開けたら、全員で脱出
     kage.sync(camera, dt);
     hanako.sync(camera, t);
     boxes.sync(camera, t, dt, F.showItems);
@@ -752,7 +812,7 @@ async function boot(saved) {
     if (torchFlick < 0) torchFlick = 6 + Math.random() * 14;
     else if (torchFlick < 0.35 && !F.noFlicker) k = Math.random() < 0.5 ? 0.15 : 0.7;
     if (torchOn && playing && !F.infBattery) {
-      P.battery -= dt * 100 / 240;   // 満タンで約4分
+      P.battery -= dt * 100 / 240 * (1 - EFFECT.drainCut * power('light'));   // 満タンで約4分
       if (P.battery <= 0) { P.battery = 0; if (!useBattery()) { torchOn = false; toast('懐中電灯の電池が切れた……', 2.5); SND.click(); } }
     }
     if (P.battery < 20 && torchOn) { k *= 0.45 + P.battery / 40; if (Math.random() < 0.02) k *= 0.2; }   // 電池が少ないと暗く、ちらつく
@@ -773,7 +833,8 @@ async function boot(saved) {
       $('act').classList.toggle('on', !!focus);
       if (focus) $('act').textContent = focus.player ? '助ける' : lb.startsWith('拾う') ? '拾う' : lb.startsWith('ロッカー') ? '隠れる' : lb.length > 4 ? '調べる' : lb;
       if (P.hiding) { $('act').textContent = '出る'; $('act').classList.add('on'); $('prompt').textContent = player.touch ? '' : `${KB.first('use')} / ${KB.first('exit')}：出る`; }
-      const room = mini.draw(P, { hides: F.showHides, friends: others.list().map((f) => ({ x: f.x, z: f.z, fx: f.fx, fz: f.fz, down: f.down, color: PLAYER_COLORS[f.id] || '#888' })) });
+      const see = EFFECT.watchRange * power('watch');
+      const room = mini.draw(P, { foes: see ? world.enemies.filter((e) => !e.dying && Math.hypot(e.x - P.x, e.z - P.z) < see) : [], hides: F.showHides || see > 0, friends: others.list().map((f) => ({ x: f.x, z: f.z, fx: f.fx, fz: f.fz, down: f.down, color: PLAYER_COLORS[f.id] || '#888' })) });
       const name = room ? room.name : level.floors[level.floorOf(P.z)].label + ' 廊下';
       if (name !== lastRoom) { lastRoom = name; $('where').textContent = name; if (room && room.type !== 'stairs') toast(name, 1.6); }
       distantT -= dt;

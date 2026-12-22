@@ -60,6 +60,10 @@ export function createMinimap(level, cv) {
     if (extra?.hides) { g.fillStyle = '#7fd0ff'; for (const h of level.hides) if (level.floorOf(h.z) === fl) g.fillRect(h.x * S - 2, h.z * S - 2, 4, 4); }
     // 仲間（色つきの三角。倒れている人は赤くふちどる）
     let away = 0;
+    for (const e of extra?.foes || []) {   // 見張り：近くの影法師
+      if (level.floorOf(e.z) !== fl) continue;
+      g.fillStyle = '#ff3030'; g.beginPath(); g.arc(e.x * S, e.z * S, Math.max(3, S * 0.5), 0, 7); g.fill();
+    }
     for (const f of extra?.friends || []) {
       const ff = level.floorOf(f.z);
       if (ff !== fl) {   // 別の階にいる仲間は、右上に色と階だけ
