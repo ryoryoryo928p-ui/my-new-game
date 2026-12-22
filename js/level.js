@@ -57,6 +57,7 @@ export function buildLevel(scene, map, world) {
     partition: lam({ color: 0x8a9aa6 }),
     mirror: lam({ color: 0x8794a0, emissive: 0x151a20 }),
     books: [1, 2, 3].map((s) => lam({ map: T.toTex(T.booksCanvas(s)) })),
+    plaster: lam({ color: 0xd9d6cc }),
     onAir: lam({ color: 0x5a1010, emissive: 0xff2010, emissiveIntensity: 0 }),
     red: lam({ color: 0x8a1c1c }),
     step: lam({ color: 0x6d6a62 }),
@@ -76,6 +77,7 @@ export function buildLevel(scene, map, world) {
     batches.get(mat).push(m4.clone());
   }
   const noItem = [];   // 鍵・電池・箱を置かない場所（中に入れない個室など）
+  const statues = [];   // 図工室の石こう像の頭
   const landmarks = {};   // 目印の場所（花子さんの個室など）
   const aabbs = [];   // 家具の当たり判定（床から見た四角）
   function solid(x0, z0, x1, z1) { aabbs.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1) }); }
@@ -227,6 +229,24 @@ export function buildLevel(scene, map, world) {
     box(M.deskTop, cx + 0.19, 0.68, z, 0.03, 0.35, 0.36);
     for (const [dx, dz] of [[-0.16, -0.16], [0.16, -0.16], [-0.16, 0.16], [0.16, 0.16]]) box(M.metal, cx + dx, 0.21, z + dz, 0.025, 0.42, 0.025);
     solid(x - 0.25, z - 0.34, cx + 0.22, z + 0.34);
+  }
+  function statue(x, y, z, yaw) {
+    const head = new THREE.Group();
+    const part = (mat, px, py, pz, sx, sy, sz) => { const m = new THREE.Mesh(unit, mat); m.position.set(px, py, pz); m.scale.set(sx, sy, sz); head.add(m); };
+    part(M.plaster, 0, 0, 0, 0.24, 0.3, 0.24); part(M.plaster, 0, 0.14, -0.03, 0.28, 0.1, 0.28);   // 顔と髪
+    part(M.black, -0.055, 0.03, 0.121, 0.045, 0.018, 0.004); part(M.black, 0.055, 0.03, 0.121, 0.045, 0.018, 0.004);
+    part(M.plaster, 0, -0.02, 0.13, 0.04, 0.09, 0.04); part(M.darkMetal, 0, -0.095, 0.121, 0.08, 0.012, 0.004);
+    head.position.set(x, y, z); head.rotation.y = yaw; scene.add(head);
+    statues.push(head);
+  }
+  const look = new THREE.Vector3();
+  function turnStatues(camera) {
+    camera.getWorldDirection(look);
+    for (const h of statues) {
+      const dx = h.position.x - camera.position.x, dz = h.position.z - camera.position.z, d = Math.hypot(dx, dz);
+      if (d > 12 || d < 0.01) continue;
+      if ((dx * look.x + dz * look.z) / d < 0.3) h.rotation.y = Math.atan2(-dx, -dz);   // 画面の外にあるときだけ向きを変える
+    }
   }
   function board(r, words) {
     const tex = T.toTex(T.boardCanvas(r.x * 3 + 1, words));
@@ -451,6 +471,36 @@ export function buildLevel(scene, map, world) {
         }
         break;
       }
+      case 'art': {
+        // 作業台と丸いす（絵の具がこぼれている）
+        for (const z of [z0 + 3, z0 + 5.4]) {
+          box(M.darkWood, cx, 0.66, z, 2, 0.08, 0.9);
+          for (const [dx, dz] of [[-0.9, -0.36], [0.9, -0.36], [-0.9, 0.36], [0.9, 0.36]]) box(M.darkWood, cx + dx, 0.31, z + dz, 0.08, 0.62, 0.08);
+          solid(cx - 1, z - 0.45, cx + 1, z + 0.45);
+          for (let k = 0; k < 5; k++) box([M.red, M.white, M.partition, M.black, M.brown][k], cx - 0.7 + k * 0.32 + R() * 0.1, 0.76, z - 0.2 + R() * 0.4, 0.09, 0.12, 0.09);
+          box(M.red, cx + 0.3, 0.705, z + 0.1, 0.35, 0.008, 0.2, R() * 3);
+          for (const dx of [-0.5, 0.6]) { box(M.brown, cx + dx, 0.42, z + 0.72, 0.3, 0.05, 0.3); box(M.metal, cx + dx, 0.2, z + 0.72, 0.05, 0.4, 0.05); }
+        }
+        // イーゼルと描きかけの絵（顔だけ、黒くぬりつぶされている）
+        for (const [ex, ry] of [[x0 + 0.9, 0.35], [x0 + 2.4, -0.2]]) {
+          const z = z0 + 1.1;
+          for (const dx of [-0.28, 0.28]) box(M.brown, ex + dx, 0.7, z, 0.05, 1.4, 0.05, ry);
+          box(M.white, ex, 1.15, z + 0.05, 0.7, 0.85, 0.04, ry);
+          box(M.partition, ex, 0.92, z + 0.08, 0.4, 0.3, 0.01, ry); box(M.black, ex, 1.27, z + 0.085, 0.26, 0.3, 0.01, ry);
+          solid(ex - 0.35, z - 0.15, ex + 0.35, z + 0.15);
+        }
+        // 流し（西のかべ）
+        box(M.white, x0 + 0.3, 0.75, z0 + 3.4, 0.55, 0.22, 1.8); box(M.metal, x0 + 0.3, 0.32, z0 + 3.4, 0.4, 0.64, 1.6);
+        box(M.metal, x0 + 0.12, 1.05, z0 + 3.4, 0.06, 0.3, 0.06); box(M.red, x0 + 0.34, 0.87, z0 + 3.0, 0.2, 0.01, 0.3, 0.4);
+        solid(x0, z0 + 2.5, x0 + 0.6, z0 + 4.3);
+        // 石こう像：見ていないあいだに、こっちを向いている（見た目だけ）
+        for (const [sx, sz] of [[x1 - 0.45, z0 + 1.3], [x1 - 0.45, z0 + 3], [x1 - 0.45, z0 + 4.7], [x1 - 0.45, z0 + 6.4], [x0 + 3.9, z0 + 0.45]]) {
+          box(M.darkWood, sx, 0.48, sz, 0.5, 0.96, 0.5); solid(sx - 0.26, sz - 0.26, sx + 0.26, sz + 0.26);
+          box(M.plaster, sx, 1.07, sz, 0.42, 0.22, 0.3); box(M.plaster, sx, 1.22, sz, 0.14, 0.1, 0.14);
+          statue(sx, 1.42, sz, sx > x1 - 1 ? -Math.PI / 2 : 0);
+        }
+        break;
+      }
       case 'storage': {
         for (let k = 0; k < 9; k++) {
           const x = x0 + 0.5 + R() * (r.w - 1), z = z0 + 1.5 + R() * (r.h - 2), s = 0.4 + R() * 0.4;
@@ -618,6 +668,7 @@ export function buildLevel(scene, map, world) {
       if (v.horiz) v.mesh.position.x = v.d.x + 0.5 + off; else v.mesh.position.z = v.d.y + 0.5 + off;
     }
     lightFloor(floorOf(camera.position.z));
+    turnStatues(camera);
     M.onAir.emissiveIntensity = world.time < (world.flags.bcUntil || 0) ? 1.1 + Math.sin(t * 6) * 0.3 : 0;
     for (const L of lamps) {   // 不規則にちらつく（force：開発者モードで 'on' / 'off' に固定）
       if (L.force) { L.on = L.force === 'on'; if (L.pl) L.pl.intensity = L.on ? 2.2 : 0; L.mesh.material.emissiveIntensity = L.on ? 1.2 : 0; continue; }
