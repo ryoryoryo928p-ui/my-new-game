@@ -5,6 +5,7 @@
 //    solo … 一人用。少し待つと「やり直す」が出て、スタート地点から起き上がる（今はこれ）。
 //    team … マルチ用。仲間が近くで助け起こすと、その場で起き上がる（revive）。時間内に来なければ solo と同じ。
 //   マルチにしたら rule を 'team' にして、仲間の「助け起こす」操作から revive() を呼ぶだけでよい。
+//   マルチで時間内に助けが来なければ「幽霊」になる（life: 'ghost'）。復活はせず、壁を抜けて仲間を見て回る。
 export function createLife(P, hooks) {
   const MAX = 3;
   Object.assign(P, { hp: MAX, hpMax: MAX, life: 'ok', downT: 0, invulnT: 0 });
@@ -36,6 +37,12 @@ export function createLife(P, hooks) {
     P.life = 'ok'; P.hp = MAX; P.invulnT = 2;
     hooks.onRespawn?.();
   }
+  // 幽霊になる（倒れたまま時間切れになった人だけ）
+  function ghost() {
+    if (P.life !== 'down') return;
+    P.life = 'ghost';
+    hooks.onGhost?.();
+  }
   function heal(n = MAX) { P.hp = Math.min(MAX, P.hp + n); }
 
   function update(dt) {
@@ -46,5 +53,5 @@ export function createLife(P, hooks) {
     const wait = opt.rule === 'team' ? opt.bleedOut : opt.soloWait;
     hooks.onDownTick?.(P.downT, wait, opt.rule);
   }
-  return { opt, damage, down, revive, respawn, heal, update, MAX };
+  return { opt, damage, down, revive, respawn, ghost, heal, update, MAX };
 }

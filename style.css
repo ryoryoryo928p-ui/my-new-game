@@ -223,3 +223,10 @@ body.knocking #prompt{visibility:hidden}
 #scores li{display:grid;grid-template-columns:9em 5em 1fr 5em;gap:8px;padding:6px 10px;border-bottom:1px solid #fff2;font-size:13px;color:#cfd4de}
 #scores li.me{background:#ffffff12}
 #scores strong{font-weight:600;color:#fff}#scores em{font-style:normal;text-align:right;color:#ffe08a}
+
+/* 幽霊（観戦） */
+#ghostinfo{display:none;margin-top:6px;max-width:260px;font-size:14px;color:#cfe3ff;text-shadow:0 1px 3px #000}
+#ghostinfo small{display:block;font-size:11px;opacity:.8}
+body.ghost #ghostinfo{display:block}
+body.ghost #hp,body.ghost #bat,body.ghost #inv,body.ghost #tool,body.ghost #mission,body.ghost #prompt,body.ghost #cross,body.ghost #fl,body.ghost #tl,body.ghost #gv{display:none!important}
+body.ghost #view{filter:saturate(.35) brightness(1.15) hue-rotate(10deg)}

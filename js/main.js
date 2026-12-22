@@ -161,7 +161,7 @@ async function boot(saved) {
     camera.getWorldDirection(fwdV);
     return { burnRate: 1 + EFFECT.burnBoost * power('light'), bat: P.inv.filter((it) => it.type === 'battery').length, usedBat: !!P.usedBattery, id: P.id, name: myName(), x: P.x, y: camera.position.y, z: P.z, fx: fwdV.x, fy: fwdV.y, fz: fwdV.z,
       torch: torchOn && torch.intensity > 3, range: 12, angle: torch.angle,
-      hidden: !!P.hiding, hideFront: P.hiding?.front, down: P.life !== 'ok', hp: P.hp, curse: !!P.curse, tool: P.box?.type || null };
+      hidden: !!P.hiding || P.life === 'ghost', ghost: P.life === 'ghost', hideFront: P.hiding?.front, down: P.life !== 'ok', hp: P.hp, curse: !!P.curse, tool: P.box?.type || null };
   }
   // ---- 役目と秘密ミッション ----
   const power = (role) => strength(world, P.id, role);
@@ -174,7 +174,7 @@ async function boot(saved) {
     deal(world, ids, !!net);
     for (const p of states) {
       if (p.down && !wasDown.has(p.id)) { wasDown.add(p.id); bump(world, p.id, 'downs'); } else if (!p.down) wasDown.delete(p.id);
-      if (!world.flags.firstStorage && level.roomAt(p.x, p.z)?.id === 'storage') world.flags.firstStorage = p.id;
+      if (!world.flags.firstStorage && !p.ghost && level.roomAt(p.x, p.z)?.id === 'storage') world.flags.firstStorage = p.id;
     }
     if (world.flags.cleared && !world.results) world.results = results(world, states, level.exit);
   }
@@ -230,11 +230,23 @@ async function boot(saved) {
       if (document.pointerLockElement && !player.touch) {} // 見回しはそのまま
     },
     onDownTick: (t, wait, rule) => {
+      if (rule === 'team' && net && t >= wait) { life.ghost(); return; }   // マルチ：時間切れで幽霊になる
       if (rule === 'team' && t < wait) $('downsub').textContent = `仲間を待っている……　あと${Math.ceil(wait - t)}秒`;
       else if (t >= wait) { $('downsub').textContent = player.touch ? '' : 'クリック か E でも、やり直せる'; $('retry').style.display = 'inline-block'; }
       else $('downsub').textContent = '';
     },
+    onGhost: () => {
+      document.body.classList.remove('down'); document.body.classList.add('ghost');
+      // 持ち物はその場に落ちる（鍵がなくなって、仲間が詰まないように）
+      const ids = P.inv.map((it) => it.id);
+      if (isGuest) net.send({ t: 'drop', ids, x: P.x, z: P.z }); else items.drop(ids, P.x, P.z);
+      P.inv = []; P.box = null; P.curse = false; torchOn = false;
+      ghostClip = P.noclip; P.noclip = true; holding = false;
+      drawInv(); toolHud(); SND.whisper(0);
+      toast('……体が、軽い。幽霊になった', 3);
+    },
     onRespawn: () => {
+      if (document.body.classList.contains('ghost')) { document.body.classList.remove('ghost'); P.noclip = ghostClip; torchOn = P.battery > 0; drawInv(); }
       Object.assign(P, { x: level.start.x, z: level.start.z, yaw: Math.PI / 2, pitch: 0, y: P.eye });
       document.body.classList.remove('down'); drawHp(); SND.rise();
       toast('……気がつくと、さっきの廊下にいた', 2.5);
@@ -242,6 +254,26 @@ async function boot(saved) {
     onRevive: () => { document.body.classList.remove('down'); drawHp(); SND.rise(); toast('仲間に助け起こされた', 2); },
   });
   drawHp();
+  // 幽霊：仲間のところへ順番に飛ぶ（階段は使えないので、これで別の階にも行ける）
+  let ghostClip = false, watchI = 0;
+  function spectate() {
+    const alive = others.list().filter((f) => f && !f.ghost);
+    if (!alive.length) { toast('見に行ける仲間がいない', 1.4); return; }
+    const f = alive[watchI++ % alive.length];
+    const l = Math.hypot(f.fx || 0, f.fz || 0) || 1, fx = (f.fx || 0) / l, fz = (f.fz || 0) / l;
+    Object.assign(P, { x: f.x - fx * 2, z: f.z - fz * 2, yaw: Math.atan2(-fx, -fz), pitch: 0 });
+    toast(nameOf(f.id) + 'を見ている', 1.4);
+  }
+  // 全員がやられたら（親が判断）、みんなスタートからやり直し
+  let wipeT = 0;
+  function wipeCheck(dt) {
+    const all = [myState(), ...remote.values()];
+    const botUp = bots.list().some((b) => !b.down);
+    if (!all.every((p) => p.down) || (botUp && !all.every((p) => p.ghost))) { wipeT = 0; return; }
+    if ((wipeT += dt) < 5) return;
+    wipeT = 0; net.broadcast({ t: 'wipe' }); wiped();
+  }
+  function wiped() { life.respawn(); toast('全員がやられた……　スタートからやり直し', 3.5); }
   $('retry').addEventListener('click', (e) => { e.stopPropagation(); life.respawn(); });
   $('retry').addEventListener('pointerdown', (e) => e.stopPropagation());
 
@@ -430,6 +462,7 @@ async function boot(saved) {
   dev.action(LF, '体力を1つ減らす', () => { P.invulnT = 0; if (life.damage(1, 'dev')) { SND.sting(); hurt(); } });
   dev.toggle(LF, '無敵', () => life.opt.godMode, (v) => { life.opt.godMode = v; });
   dev.action(LF, '今すぐ倒れる', () => { P.invulnT = 0; life.down(); });
+  dev.action(LF, '幽霊になる／戻る', () => { if (P.life === 'ghost') { life.respawn(); return; } P.invulnT = 0; life.down(); life.ghost(); }, 'マルチで時間切れになった人の状態');
   dev.action(LF, '仲間に助け起こされる', () => life.revive('dev'), 'マルチの助け起こしの確認用');
   dev.cycle(LF, '倒れたあと', ['一人用：やり直し', 'マルチ用：仲間を待つ'], () => life.opt.rule === 'team' ? 'マルチ用：仲間を待つ' : '一人用：やり直し', (v) => { life.opt.rule = v.startsWith('マルチ') ? 'team' : 'solo'; });
   dev.toggle(K, '隠れていても見つかる', () => kage.opt.seeHidden, (v) => { kage.opt.seeHidden = v; }, '隠れる仕組みの確認用');
@@ -495,6 +528,12 @@ async function boot(saved) {
       return;
     }
     if (P.life === 'down') { if ($('retry').style.display !== 'none' && (KB.is(e.code, 'use') || KB.is(e.code, 'exit') || e.code === 'KeyR')) life.respawn(); return; }
+    if (P.life === 'ghost') {
+      if ((KB.is(e.code, 'use') || KB.is(e.code, 'exit')) && !e.repeat) spectate();
+      if (KB.is(e.code, 'map') && !e.repeat) cycleMap();
+      if (KB.is(e.code, 'mute') && !e.repeat) { const m = SND.toggleMute(); toast(m ? '音：OFF' : '音：ON', 1); }
+      return;
+    }
     if (P.hiding && (KB.is(e.code, 'use') || KB.is(e.code, 'exit'))) { exitHide(); return; }
     if (KB.is(e.code, 'use') && !e.repeat) startUse();
     if (KB.is(e.code, 'tool') && !e.repeat) useTool();
@@ -507,7 +546,7 @@ async function boot(saved) {
   addEventListener('blur', () => { holding = false; });
   // スマホのボタン
   $('fl').addEventListener('pointerdown', (e) => { e.stopPropagation(); toggleTorch(); });
-  $('act').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (P.life === 'down') return; if (P.hiding) exitHide(); else startUse(); });
+  $('act').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (P.life === 'down') return; if (P.life === 'ghost') spectate(); else if (P.hiding) exitHide(); else startUse(); });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('act').addEventListener(ev, () => { holding = false; });
   $('mp').addEventListener('pointerdown', (e) => { e.stopPropagation(); cycleMap(); });
   // 左クリック：懐中電灯のオン／オフ（調べるのは E）
@@ -517,6 +556,7 @@ async function boot(saved) {
   $('gv').addEventListener('pointerdown', (e) => { e.stopPropagation(); giveBattery(); });
   canvas.addEventListener('click', () => {
     if (P.life === 'down' && $('retry').style.display !== 'none') { life.respawn(); return; }
+    if (playing && document.pointerLockElement === canvas && P.life === 'ghost') { spectate(); return; }
     if (playing && document.pointerLockElement === canvas && P.life === 'ok') { if (KB.options.clickTorch) toggleTorch(); else if (P.hiding) exitHide(); else interact(); } });
 
   function findFocus() {
@@ -617,7 +657,7 @@ async function boot(saved) {
     if (b.cd > 0) return;
     const req = { aim: aimState() };
     if (b.type === 'medkit') {
-      const near = others.list().filter((f) => f && Math.hypot(f.x - P.x, f.z - P.z) < 2.2).sort((a, c) => (c.down ? 1 : 0) - (a.down ? 1 : 0));
+      const near = others.list().filter((f) => f && !f.ghost && Math.hypot(f.x - P.x, f.z - P.z) < 2.2).sort((a, c) => (c.down ? 1 : 0) - (a.down ? 1 : 0));
       const f = near.find((q) => q.down) || near.find((q) => q.hp < P.hpMax);
       if (f) { req.friend = f.id; req.friendDown = !!f.down; } else if (P.hp < P.hpMax) req.self = true;
       else { toast('いまは使わなくてよさそうだ', 1.5); return; }
@@ -722,6 +762,7 @@ async function boot(saved) {
       else if (m.t === 'tool') { if (m.box && TOOLS[m.box.type] && m.req) { const out = resolveTool(id, m.box, m.req); dispatchTarget(id, out); net.send(id, { t: 'toolres', res: out }); } }
       else if (m.t === 'bye') { heard.delete(id); net.conns.get(id)?.close(); if (net.conns.delete(id)) net.emit('leave', id); }
       else if (m.t === 'knock') hostKnock(m.r);
+      else if (m.t === 'drop') items.drop(m.ids, m.x, m.z);
       else if (m.t === 'unhide') { const h = world.hides.find((x) => x.id === m.id); if (h && h.occupant === id) h.occupant = null; }
       else if (m.t === 'revive') { bump(world, id, 'revives'); if (bots.has(m.target)) bots.revive(m.target); else if (m.target === P.id) life.revive(id); else net.send(m.target, { t: 'revive', by: id }); }
     });
@@ -742,6 +783,7 @@ async function boot(saved) {
       else if (m.t === 'heal') { life.heal(life.MAX); drawHp(); SND.heal(); toast('仲間の医療箱で、ハートが回復した', 2); }
       else if (m.t === 'ev') onEvent(m.ev);
       else if (m.t === 'revive') life.revive(m.by);
+      else if (m.t === 'wipe') wiped();
       else if (m.t === 'bye') net.emit('lost');
     });
     net.on('lost', () => { playing = false; document.body.classList.add('lost'); if (document.pointerLockElement) document.exitPointerLock(); });
@@ -768,7 +810,8 @@ async function boot(saved) {
     timer.update(); const dt = Math.min(timer.getDelta(), 0.05), t = timer.getElapsed();
     const ev = player.update(dt, playing && !knock.isOpen());
     if (knock.isOpen() && (!playing || P.life !== 'ok' || !world.flags.curse || Math.hypot(P.x - stall.x, P.z - stall.z) > 2.6)) knock.close();
-    if (ev === 'step') SND.step(P.running);
+    if (P.life === 'ghost') { P.x = Math.max(1, Math.min(level.W - 1, P.x)); P.z = Math.max(1, Math.min(level.H - 1, P.z)); }
+    if (ev === 'step' && P.life !== 'ghost') SND.step(P.running);
     level.update(dt, t, camera);
     // 世界を動かす（マルチでは親だけ）→ 見た目を合わせる（全員）
     if (!isGuest) world.time += dt;
@@ -786,6 +829,7 @@ async function boot(saved) {
     }
     if (authority && !world.results) missionTick([myState(), ...remote.values()]);
     roleHud(dt);
+    if (isHost) wipeCheck(dt);
     if (net) netTick(dt); else netPlayers = [myState(), ...bots.list()];
     others.update(netPlayers, P.id, camera, dt);
     if (world.flags.cleared && world.results && !won) win();   // だれかが玄関を開けたら、全員で脱出
@@ -821,7 +865,7 @@ async function boot(saved) {
     const eOn = !torchOn && P.battery <= 0 && !P.hiding && P.life === 'ok';
     if (eOn && !emergencyOn && playing) toast('非常灯が、足元をぼんやり照らしている……', 3);
     emergencyOn = eOn;
-    emergency.intensity += ((eOn ? F.emergencyI : 0) - emergency.intensity) * Math.min(1, dt * 4);
+    emergency.intensity += ((P.life === 'ghost' ? F.emergencyI * 2 : eOn ? F.emergencyI : 0) - emergency.intensity) * Math.min(1, dt * 4);
     $('batbar').style.width = P.battery + '%';
     $('bat').classList.toggle('low', P.battery < 20);
 
@@ -831,10 +875,11 @@ async function boot(saved) {
       const lb = focus ? focus.label(P) : '';
       $('prompt').textContent = focus ? (player.touch ? lb : `${KB.first('use')}${focus.player ? ' 長押し：助け起こす' : '：' + lb}`) : '';
       $('act').classList.toggle('on', !!focus);
+      if (P.life === 'ghost') { $('act').textContent = '次の仲間'; $('act').classList.add('on'); }
       if (focus) $('act').textContent = focus.player ? '助ける' : lb.startsWith('拾う') ? '拾う' : lb.startsWith('ロッカー') ? '隠れる' : lb.length > 4 ? '調べる' : lb;
       if (P.hiding) { $('act').textContent = '出る'; $('act').classList.add('on'); $('prompt').textContent = player.touch ? '' : `${KB.first('use')} / ${KB.first('exit')}：出る`; }
       const see = EFFECT.watchRange * power('watch');
-      const room = mini.draw(P, { foes: see ? world.enemies.filter((e) => !e.dying && Math.hypot(e.x - P.x, e.z - P.z) < see) : [], hides: F.showHides || see > 0, friends: others.list().map((f) => ({ x: f.x, z: f.z, fx: f.fx, fz: f.fz, down: f.down, color: PLAYER_COLORS[f.id] || '#888' })) });
+      const room = mini.draw(P, { foes: see ? world.enemies.filter((e) => !e.dying && Math.hypot(e.x - P.x, e.z - P.z) < see) : [], hides: F.showHides || see > 0, friends: others.list().filter((f) => f && !f.ghost).map((f) => ({ x: f.x, z: f.z, fx: f.fx, fz: f.fz, down: f.down, color: PLAYER_COLORS[f.id] || '#888' })) });
       const name = room ? room.name : level.floors[level.floorOf(P.z)].label + ' 廊下';
       if (name !== lastRoom) { lastRoom = name; $('where').textContent = name; if (room && room.type !== 'stairs') toast(name, 1.6); }
       distantT -= dt;
