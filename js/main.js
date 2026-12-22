@@ -16,7 +16,8 @@ import { createWorld, snapshotWorld, applyWorld } from './world.js';
 import { runTitle } from './title.js';
 import { STAGES } from './stages.js';
 import { loadStageMap } from './floors.js';
-import { createOthers, PLAYER_COLORS, PLAYER_NAMES } from './others.js';
+import { cleanName, myName } from './name.js';
+import { createOthers, torchShadow, PLAYER_COLORS, PLAYER_NAMES } from './others.js';
 import * as KB from './keys.js';
 import { openSettings, settingsOpen } from './settings.js';
 
@@ -35,6 +36,8 @@ async function boot(saved) {
 
   const canvas = $('view');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+  renderer.shadowMap.enabled = true;           // 懐中電灯の光を、壁や扉でさえぎる
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   const SCALE = 0.5;                          // 半分の解像度で描いて、ドットっぽく見せる
   const resize = () => {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * SCALE);
@@ -57,11 +60,12 @@ async function boot(saved) {
   torch.position.set(0.18, -0.2, 0);
   const torchTarget = new THREE.Object3D(); torchTarget.position.set(0.05, -0.1, -5);
   camera.add(torch, torchTarget); torch.target = torchTarget;
+  torchShadow(torch);
   const glow = new THREE.PointLight(0xffe0b0, 0.25, 2.5, 2);   // 手元のこぼれ光
   camera.add(glow);
   // 非常灯：電池が切れて、予備もないとき、足元だけがぼんやり見える（影法師を追い払う力はない）
-  const emergency = new THREE.PointLight(0x9fb4d8, 0, 5.2, 1.6);
-  emergency.position.set(0, -0.95, 0);
+  const emergency = new THREE.PointLight(0x9fb4d8, 0, 6.5, 1.3);
+  emergency.position.set(0, -0.5, 0);
   camera.add(emergency);
   let torchOn = true, torchFlick = 0, emergencyOn = false;
   function toggleTorch() {
@@ -77,7 +81,21 @@ async function boot(saved) {
   const P = player.P;
   // プレイヤー個人の状態（持ち物・電池）。world には入れない
   Object.assign(P, { id: net ? net.id : 'me', inv: [], invMax: 4, battery: 100, box: null, curse: false });
-  const others = createOthers(scene);   // ほかのプレイヤーの姿（マルチ）
+  // 床・壁・扉・家具は、光をさえぎって影を受ける
+  scene.traverse((o) => {
+    if (!o.isMesh || !o.material?.isMeshLambertMaterial) return;
+    o.castShadow = o.receiveShadow = true;
+    o.material.shadowSide = THREE.DoubleSide;
+  });
+  // (x,z) から (dx,dz) の向きに、壁か閉まった扉までの距離（仲間の光の筋を、そこで切る）
+  const reach = (x, z, dx, dz, max) => {
+    for (let d = 0.2; d < max; d += 0.2) {
+      const cx = Math.floor(x + dx * d), cy = Math.floor(z + dz * d), c = level.at(cx, cy), door = level.doorAtCell(cx, cy);
+      if (c === '#' || c === 'W' || (door && door.open < 0.5)) return d - 0.2;
+    }
+    return max;
+  };
+  const others = createOthers(scene, reach);   // ほかのプレイヤーの姿（マルチ）
   const items = createItems(scene, level, world, map);
   const boxes = createBoxes(scene, level, world, map);
   const hanako = createHanako(scene, level, world);
@@ -109,7 +127,7 @@ async function boot(saved) {
   }
   function myState() {
     camera.getWorldDirection(fwdV);
-    return { id: P.id, x: P.x, y: camera.position.y, z: P.z, fx: fwdV.x, fy: fwdV.y, fz: fwdV.z,
+    return { id: P.id, name: myName(), x: P.x, y: camera.position.y, z: P.z, fx: fwdV.x, fy: fwdV.y, fz: fwdV.z,
       torch: torchOn && torch.intensity > 3, range: 12, angle: torch.angle,
       hidden: !!P.hiding, hideFront: P.hiding?.front, down: P.life !== 'ok', hp: P.hp, curse: !!P.curse, tool: P.box?.type || null };
   }
@@ -296,13 +314,16 @@ async function boot(saved) {
     $('mini').classList.toggle('big', mapMode === 2);
   }
   // ---- 開発者モード ----
+  let devUsed = false;
   const dev = createDev(document.body, (open) => {
+    // 開発者モードを一度開いたら無敵にする（「体力」の「無敵」で切れる）
+    if (open && !devUsed) { devUsed = true; life.opt.godMode = true; toast('開発者モード：無敵', 2); }
     document.body.classList.toggle('devopen', open);
     if (open) { if (document.pointerLockElement) document.exitPointerLock(); }
     else if (!player.touch && playing) canvas.requestPointerLock?.()?.catch?.(() => {});
   });
   const F = dev.flags;
-  F.noFlicker = false; F.infBattery = false; F.showItems = false; F.bright = false; F.noFog = false; F.info = false; F.monsters = true; F.emergencyI = 3;
+  F.noFlicker = false; F.infBattery = false; F.showItems = false; F.bright = false; F.noFog = false; F.info = false; F.monsters = true; F.emergencyI = 9;
   const G = '動き', V = '見え方', K = '怪異', E = 'イベント', WP = 'ワープ';
   dev.toggle(G, '壁抜け', () => P.noclip, (v) => { P.noclip = v; });
   dev.toggle(G, '空を飛ぶ', () => P.fly, (v) => { P.fly = v; document.body.classList.toggle('flying', v); if (!v) P.y = P.eye; },
@@ -454,10 +475,11 @@ async function boot(saved) {
     if (id === P.id) { routeGive(msg); return; }
     if (isHost) net.send(id, msg); else net.send({ t: 'fwd', to: id, m: msg });
   }
+  const nameOf = (id) => cleanName(netPlayers.find((p) => p.id === id)?.name) || PLAYER_NAMES[id] || '仲間';
   function routeGive(m) {
     if (m.t === 'give') {
       if (P.inv.length >= P.invMax) { sendTo(m.from, { t: 'giveres', ok: false, item: m.item, from: P.id }); toast('持ち物がいっぱいで、受け取れなかった', 2); return; }
-      P.inv.push(m.item); drawInv(); SND.pickup(); toast(`${PLAYER_NAMES[m.from] || '仲間'}から「${m.item.name}」をもらった`, 2.4);
+      P.inv.push(m.item); drawInv(); SND.pickup(); toast(`${nameOf(m.from)}から「${m.item.name}」をもらった`, 2.4);
       sendTo(m.from, { t: 'giveres', ok: true, from: P.id });
     } else if (m.t === 'giveres') {
       if (m.ok) toast('わたした', 1.4); else { P.inv.push(m.item); drawInv(); toast('相手の持ち物がいっぱいで、わたせなかった', 2.2); }
@@ -472,7 +494,7 @@ async function boot(saved) {
     if (i < 0) { toast('わたせる電池がない', 1.4); return; }
     const item = P.inv.splice(i, 1)[0]; drawInv();
     sendTo(f.id, { t: 'give', item, from: P.id });
-    toast(`${PLAYER_NAMES[f.id] || '仲間'}に電池をわたした`, 1.6);
+    toast(`${nameOf(f.id)}に電池をわたした`, 1.6);
   }
   // ---- 箱でもらった道具 ----
   const toolHud = () => {

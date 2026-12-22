@@ -6,6 +6,7 @@ import * as SND from './sound.js';
 import { netAvailable, hostRoom, joinRoom, cleanCode, MAX_PLAYERS } from './net.js';
 import { PLAYER_COLORS } from './others.js';
 import { openSettings } from './settings.js';
+import { cleanName, myName, setMyName } from './name.js';
 
 const $ = (id) => document.getElementById(id);
 const PAGES_URL = 'https://ryoryoryo928p-ui.github.io/my-new-game/';
@@ -59,6 +60,20 @@ export function runTitle({ canContinue }) {
 
     // ---- マルチのロビー ----
     let net = null, lobbyStage = STAGES.find(s => s.ready), players = [], myId = null, busy = false;
+    let names = {};   // 番号 → その人の名前（親がまとめて、ロビーの知らせで配る）
+    const inputs = [...document.querySelectorAll('.nameinput')];
+    const sendName = () => {
+      if (!net || finished) return;
+      if (net.role === 'host') { names.h = myName(); drawLobby(); sendLobby(); }
+      else { names[myId] = myName(); drawLobby(); net.send({ t: 'name', name: myName() }); }
+    };
+    for (const el of inputs) {
+      el.value = myName();
+      el.addEventListener('input', (e) => { if (e.isComposing) return; setMyName(el.value); sendName(); });
+      el.addEventListener('compositionend', () => { setMyName(el.value); sendName(); });
+      el.addEventListener('change', () => { setMyName(el.value); for (const o of inputs) o.value = myName(); sendName(); });
+      el.addEventListener('keydown', (e) => { if (e.key === 'Enter') el.blur(); e.stopPropagation(); });
+    }
     const leave = (msg) => {
       if (net) { try { if (net.role === 'host') net.broadcast({ t: 'bye' }); else net.send({ t: 'bye' }); } catch { /* もう切れている */ } setTimeout(() => net && net.close(), 100); }
       setTimeout(() => { net = null; }, 120);
@@ -72,7 +87,7 @@ export function runTitle({ canContinue }) {
       for (let i = 0; i < MAX_PLAYERS; i++) {
         const id = players[i];
         if (!id) { slots.push('<li class="empty"><i></i><span>あき</span></li>'); continue; }
-        const label = (id === 'h' ? '部屋を作った人' : 'なかま' + id.slice(1)) + (id === myId ? '（あなた）' : '');
+        const label = (cleanName(names[id]) || (id === 'h' ? '部屋を作った人' : 'なかま' + id.slice(1))) + (id === myId ? '（あなた）' : '');
         slots.push(`<li><i style="background:${PLAYER_COLORS[id] || '#888'}"></i><span>${label}</span></li>`);
       }
       $('lb-players').innerHTML = slots.join('');
@@ -81,7 +96,7 @@ export function runTitle({ canContinue }) {
       if (host) cards($('lb-stages'), (s) => { lobbyStage = s; drawLobby(); sendLobby(); }, (s) => s === lobbyStage);
       $('lb-stage').textContent = lobbyStage ? lobbyStage.name : '';
     }
-    const lobbyMsg = () => ({ t: 'lobby', players, stage: lobbyStage?.id });
+    const lobbyMsg = () => ({ t: 'lobby', players, names, stage: lobbyStage?.id });
     const sendLobby = () => { if (net?.role === 'host') for (const id of net.conns.keys()) net.send(id, { ...lobbyMsg(), id }); };
 
     $('mu-host').onclick = async () => {
@@ -90,10 +105,10 @@ export function runTitle({ canContinue }) {
       busy = true; $('mu-msg').textContent = '部屋を作っている……';
       try {
         net = await hostRoom();
-        myId = 'h'; players = ['h'];
+        myId = 'h'; players = ['h']; names = { h: myName() };
         net.on('join', () => { players = ['h', ...net.conns.keys()]; drawLobby(); sendLobby(); SND.click(); });
-        net.on('leave', () => { players = ['h', ...net.conns.keys()]; drawLobby(); sendLobby(); });
-        net.on('msg', (id, m) => { if (m.t === 'bye') { net.conns.get(id)?.close(); if (net.conns.delete(id)) net.emit('leave', id); } });
+        net.on('leave', (id) => { delete names[id]; players = ['h', ...net.conns.keys()]; drawLobby(); sendLobby(); });
+        net.on('msg', (id, m) => { if (m.t === 'name') { names[id] = cleanName(m.name); drawLobby(); sendLobby(); } if (m.t === 'bye') { net.conns.get(id)?.close(); if (net.conns.delete(id)) net.emit('leave', id); } });
         $('mu-msg').textContent = ''; $('lb-msg').textContent = '';
         drawLobby(); show('s-lobby');
       } catch (e) { $('mu-msg').textContent = '部屋を作れなかった（' + (e.type || e.message) + '）'; }
@@ -126,8 +141,9 @@ export function runTitle({ canContinue }) {
         net = r.net; myId = r.first.id; net.id = myId;
         $('j-msg').textContent = '';
         if (r.first.t === 'welcome') { startGuest(r.first); return; }   // もう始まっている部屋：そのまま入る
-        const onLobby = (m) => { players = m.players || []; lobbyStage = STAGES.find(s => s.id === m.stage) || lobbyStage; drawLobby(); };
+        const onLobby = (m) => { players = m.players || []; names = m.names || {}; lobbyStage = STAGES.find(s => s.id === m.stage) || lobbyStage; drawLobby(); };
         onLobby(r.first);
+        net.send({ t: 'name', name: myName() });
         net.on('msg', (m) => {
           if (m.t === 'lobby') onLobby(m);
           else if (m.t === 'welcome') startGuest(m);
