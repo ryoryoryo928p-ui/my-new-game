@@ -290,8 +290,57 @@ export function buildLevel(scene, map, world) {
           cur.position.set(x1 - 1.1, 1.15, bz + 0.75);
           scene.add(cur);
         }
-        box(M.white, x0 + 0.35, 0.9, z1 - 2, 0.5, 1.8, 2.5); solid(x0, z1 - 3.25, x0 + 0.6, z1 - 0.75);
-        box(M.metal, x0 + 2, 0.36, z0 + 1.2, 1.2, 0.72, 0.6); solid(x0 + 1.4, z0 + 0.9, x0 + 2.6, z0 + 1.5);
+        // 薬品棚（西のかべ）：ガラス戸の棚に、色のついたびんが並ぶ。片方の戸は開いたまま
+        const glassMat = lam({ color: 0xbfd8e0, transparent: true, opacity: 0.22, depthWrite: false });
+        const bottle = [0x7a3c10, 0x2e6a46, 0xd8d8cc, 0x34507a, 0x8a2020].map((color) => lam({ color, emissive: color, emissiveIntensity: 0.08 }));
+        const pane = (x, z, w, ry) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.02, 1.2, w), glassMat); m.position.set(x, 1.3, z); m.rotation.y = ry; scene.add(m); };
+        for (const [k, cz2] of [z1 - 3.0, z1 - 1.6].entries()) {
+          box(M.white, x0 + 0.05, 0.98, cz2, 0.1, 1.96, 1.3);                          // 背板
+          for (const dz of [-0.65, 0.65]) box(M.white, x0 + 0.22, 0.98, cz2 + dz, 0.44, 1.96, 0.05);
+          box(M.white, x0 + 0.22, 0.35, cz2, 0.44, 0.7, 1.3);                          // 下の引き戸
+          box(M.metal, x0 + 0.45, 0.5, cz2, 0.02, 0.05, 0.3);
+          for (const y of [0.72, 1.14, 1.56, 1.96]) box(M.white, x0 + 0.22, y, cz2, 0.44, 0.04, 1.3);
+          for (const y of [0.74, 1.16, 1.58]) for (let dz = -0.52; dz <= 0.53; dz += 0.17) {
+            if (R() < 0.2) continue;
+            const h = 0.14 + R() * 0.16, mat = bottle[Math.floor(R() * bottle.length)];
+            box(mat, x0 + 0.27, y + h / 2, cz2 + dz, 0.1, h, 0.1); box(M.white, x0 + 0.325, y + h * 0.45, cz2 + dz, 0.012, h * 0.35, 0.08);   // びんとラベル
+            box(M.darkMetal, x0 + 0.27, y + h + 0.02, cz2 + dz, 0.05, 0.04, 0.05);
+          }
+          pane(x0 + 0.45, cz2 - 0.32, 0.62, 0);
+          if (k === 0) pane(x0 + 0.45, cz2 + 0.32, 0.62, 0); else pane(x0 + 0.7, cz2 + 0.66, 0.62, 1.2);
+        }
+        solid(x0, z1 - 3.68, x0 + 0.5, z1 - 0.92);
+        for (let k = 0; k < 7; k++) box(k % 3 ? bottle[k % 5] : M.white, x0 + 0.6 + R() * 0.7, 0.03, z1 - 3.4 + R() * 2.4, 0.2, 0.06, 0.08, R() * 3);   // 落ちたびん
+        // 先生の机（書類、びん、いす）
+        box(M.metal, x0 + 2, 0.36, z0 + 1.2, 1.2, 0.72, 0.6); box(M.deskTop, x0 + 2, 0.74, z0 + 1.2, 1.3, 0.04, 0.7); solid(x0 + 1.35, z0 + 0.85, x0 + 2.65, z0 + 1.55);
+        box(M.white, x0 + 1.8, 0.77, z0 + 1.2, 0.3, 0.02, 0.22, 0.4); box(bottle[0], x0 + 2.4, 0.86, z0 + 1.05, 0.09, 0.2, 0.09); box(bottle[3], x0 + 2.52, 0.84, z0 + 1.15, 0.08, 0.16, 0.08);
+        box(M.darkWood, x0 + 2, 0.45, z0 + 2.0, 0.36, 0.07, 0.36); box(M.metal, x0 + 2, 0.22, z0 + 2.0, 0.06, 0.44, 0.06); solid(x0 + 1.8, z0 + 1.8, x0 + 2.2, z0 + 2.2);
+        // 点滴スタンド（ベッドのあいだ）
+        box(M.metal, x1 - 2.3, 0.9, z0 + 2.7, 0.03, 1.8, 0.03); box(M.metal, x1 - 2.3, 1.78, z0 + 2.7, 0.3, 0.03, 0.03); box(M.metal, x1 - 2.3, 0.03, z0 + 2.7, 0.4, 0.04, 0.4);
+        box(bottle[2], x1 - 2.18, 1.6, z0 + 2.7, 0.12, 0.24, 0.07); box(M.metal, x1 - 2.18, 1.2, z0 + 2.7, 0.008, 0.6, 0.008);
+        // 身長計と体重計
+        box(M.darkWood, x0 + 0.3, 1.05, z0 + 3.0, 0.06, 2.1, 0.1); box(M.darkWood, x0 + 0.5, 0.05, z0 + 3.0, 0.5, 0.1, 0.45); box(M.darkWood, x0 + 0.48, 1.45, z0 + 3.0, 0.3, 0.04, 0.12);
+        for (let k = 0; k < 12; k++) box(M.white, x0 + 0.34, 0.8 + k * 0.1, z0 + 3.0, 0.015, 0.012, k % 5 ? 0.04 : 0.08);
+        solid(x0, z0 + 2.75, x0 + 0.75, z0 + 3.25);
+        box(M.white, x0 + 2.2, 0.06, z1 - 1.1, 0.45, 0.1, 0.55); box(M.metal, x0 + 2.2, 0.5, z1 - 1.34, 0.05, 0.9, 0.05); box(M.white, x0 + 2.2, 0.98, z1 - 1.34, 0.22, 0.22, 0.06);
+        solid(x0 + 1.95, z1 - 1.4, x0 + 2.45, z1 - 0.82);
+        // 視力検査表（西のかべ）
+        const chart = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 1.1), lam({ map: T.toTex(T.eyeChartCanvas()) }));
+        chart.position.set(x0 + 0.02, 1.55, z0 + 1.9); chart.rotation.y = Math.PI / 2; scene.add(chart);
+        // 外へ出る扉（南のかべ）：板で打ち付けられていて、使えない
+        const dx = x0 + 4, wall = z1;
+        box(M.darkWood, dx, 1.12, wall - 0.03, 1.5, 2.24, 0.06);                        // 枠
+        box(M.brown, dx, 1.07, wall - 0.07, 1.28, 2.12, 0.04);                          // 戸
+        box(M.black, dx, 1.6, wall - 0.095, 0.5, 0.5, 0.012);                           // 小窓（外は真っ暗）
+        box(M.metal, dx + 0.48, 1.0, wall - 0.11, 0.07, 0.07, 0.05);
+        for (const [y, tilt, w] of [[1.72, 0.16, 1.85], [1.25, -0.3, 1.8], [0.72, 0.1, 1.9], [0.35, -0.08, 1.7]]) {
+          const plank = new THREE.Mesh(new THREE.BoxGeometry(w, 0.17, 0.05), M.deskTop);
+          plank.position.set(dx, y, wall - 0.14); plank.rotation.z = tilt; scene.add(plank);
+          for (const s of [-1, 1]) box(M.darkMetal, dx + s * (w / 2 - 0.12) * Math.cos(tilt), y + s * (w / 2 - 0.12) * Math.sin(tilt), wall - 0.175, 0.04, 0.04, 0.02);   // くぎ
+        }
+        const note = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.23), lam({ map: T.toTex(T.noticeCanvas('使用禁止')) }));
+        note.position.set(dx - 0.05, 1.48, wall - 0.18); note.rotation.set(0, Math.PI, 0.07); scene.add(note);
+        interactables.push({ x: dx, z: wall - 0.3, r: 1.6, label: () => '外への扉を調べる', act: () => ({ sound: 'locked', msg: '板で打ち付けられている。ここからは出られない' }) });
         break;
       }
       case 'science': {

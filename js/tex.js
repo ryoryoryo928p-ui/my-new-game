@@ -177,6 +177,28 @@ export const portraitCanvas = (seed) => canvas(16, 20, (g, r) => {
   g.fillStyle = '#2a2622'; g.fillRect(3, 13, 10, 6); g.fillStyle = '#cfc8b8'; g.fillRect(7, 13, 2, 3);
 }, seed);
 
+// 視力検査表：上ほど大きい「C」の輪
+export const eyeChartCanvas = () => canvas(32, 64, (g) => {
+  g.fillStyle = '#d8d4c4'; g.fillRect(0, 0, 32, 64);
+  g.fillStyle = '#161616';
+  [[10, 1], [7, 2], [5, 3], [3, 4], [2, 5]].reduce((y, [s, n], row) => {
+    for (let i = 0; i < n; i++) {
+      const x = Math.round((32 - n * (s + 2)) / 2) + i * (s + 2) + 1, t = Math.max(1, Math.round(s / 4));
+      g.fillRect(x, y, s, s);
+      g.fillStyle = '#d8d4c4'; g.fillRect(x + t, y + t, s - t * 2, s - t * 2);
+      const d = (i + row) % 4, m = x + Math.floor((s - t) / 2), n2 = y + Math.floor((s - t) / 2);   // 切れ目の向き
+      g.fillRect(d === 0 ? x + s - t : d === 1 ? x : m, d === 2 ? y : d === 3 ? y + s - t : n2, t, t);
+      g.fillStyle = '#161616';
+    }
+    return y + s + 4;
+  }, 5);
+}, 3);
+// はり紙（赤い太字）
+export const noticeCanvas = (text) => canvas(64, 24, (g) => {
+  g.fillStyle = '#d9d2bc'; g.fillRect(0, 0, 64, 24);
+  g.fillStyle = '#8a1414'; g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 32, 13);
+}, 7);
+
 export const exitSignCanvas = () => canvas(24, 8, (g) => {
   g.fillStyle = '#1fa65a'; g.fillRect(0, 0, 24, 8);
   g.fillStyle = '#e8fff0'; g.fillRect(2, 1, 1, 1); g.fillRect(2, 2, 2, 2); g.fillRect(1, 3, 1, 1); g.fillRect(4, 3, 1, 1);
