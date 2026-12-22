@@ -12,6 +12,7 @@ export function createWorld() {
     piano: null,    // ひとりでに鳴るピアノ { until, next }
     kinjiro: null,  // 二宮金次郎像 { form:'wait'|'walk', x, z, ... }
     hanako: null,   // 花子さん { form:'sealed'|'roam', x, z, ... }
+    seven: null,    // この回に出る七不思議（js/wonders.js の SEVEN から2〜3個）
     time: 0,        // 親が進める、世界の時計（秒）
     hides: [],      // 隠れ場所 { id, occupant }（だれが入っているか）
     flags: { cleared: false, curse: false },   // これから：脱出できたか など
@@ -29,6 +30,7 @@ export function applyWorld(w, data) {
   for (const k of ['enemies', 'items', 'respawn', 'boxes', 'wards']) if (Array.isArray(data[k])) w[k] = data[k];
   if (data.flags) Object.assign(w.flags, data.flags);
   if ('hanako' in data) w.hanako = data.hanako;
+  if (Array.isArray(data.seven)) w.seven = data.seven;
   for (const k of ['piano', 'kinjiro']) if (k in data) w[k] = data[k];
   for (const k of ['roles', 'missions', 'stats', 'results', 'betrayal', 'traitor', 'vote', 'log']) if (data[k] !== undefined) w[k] = data[k];
   if (data.nextId) w.nextId = data.nextId;

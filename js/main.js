@@ -9,7 +9,7 @@ import { createKagebo } from './kagebo.js';
 import { createItems } from './items.js';
 import { createBoxes } from './boxes.js';
 import { createHanako } from './hanako.js';
-import { createWonders } from './wonders.js';
+import { createWonders, rollSeven } from './wonders.js';
 import { mySkin } from './skin.js';
 import { createHands } from './hands.js';
 import { TOOLS, TUNE, newBox } from './tools.js';
@@ -368,6 +368,7 @@ async function boot(saved) {
   }
   if (isGuest) applyWorld(world, choice.welcome.world);   // 入った人は、親の世界をもらう
   if (!world.items.length && !isGuest) items.placeAll(net ? net.conns.size + 1 : 1);
+  if (!world.seven && !isGuest) world.seven = rollSeven((net ? net.conns.size + 1 : 1) + bots.want);   // この回の七不思議（箱より先に決める）
   if (!world.boxes.length && !isGuest) boxes.placeAll(net ? net.conns.size + 1 : 1);
   if (!world.hanako && !isGuest) hanako.reset();   // 電池は、人数がふえた分だけふやす
   if (authority && !Object.keys(world.roles).length) world.roles = { ...(choice.roles || {}) };
@@ -538,10 +539,13 @@ async function boot(saved) {
   dev.cycle(K, '影法師の数', ['0', '1', '3', '5', '8'], () => String(kage.opt.count), (v) => kage.setCount(+v));
   dev.toggle(K, '影法師を止める', () => kage.opt.frozen, (v) => { kage.opt.frozen = v; });
   dev.action(K, '影法師をぜんぶ消す', () => kage.clear());
-  dev.toggle(K, '二宮金次郎像', () => wonders.opt.kinjiro, (v) => { wonders.opt.kinjiro = v; });
-  dev.action(K, '金次郎像を目の前に出す', () => { F.monsters = true; wonders.opt.kinjiro = true; const x = P.x - Math.sin(P.yaw) * 5, z = P.z - Math.cos(P.yaw) * 5; if (level.floorOf(z) !== 0 || level.blocked(Math.floor(x), Math.floor(z))) { toast('1階の、前が5mあいている所で使ってね', 2); return; } wonders.appear([], { x, z }); });
-  dev.toggle(K, '勝手に鳴るピアノ', () => wonders.opt.piano, (v) => { wonders.opt.piano = v; if (!v && world.piano) world.piano.until = 0; });
-  dev.action(E, 'ピアノを鳴らす', () => { F.monsters = true; wonders.opt.piano = true; wonders.play(); });
+  const setSeven = (name, v) => { world.seven = (world.seven || []).filter((n) => n !== name).concat(v ? [name] : []); };   // 開発者モードで出し入れ
+  const hasSeven = (name) => (world.seven || []).includes(name);
+  dev.toggle(K, '二宮金次郎像', () => hasSeven('kinjiro'), (v) => setSeven('kinjiro', v));
+  dev.action(K, '金次郎像を目の前に出す', () => { F.monsters = true; setSeven('kinjiro', true); const x = P.x - Math.sin(P.yaw) * 5, z = P.z - Math.cos(P.yaw) * 5; if (level.floorOf(z) !== 0 || level.blocked(Math.floor(x), Math.floor(z))) { toast('1階の、前が5mあいている所で使ってね', 2); return; } wonders.appear([], { x, z }); });
+  dev.toggle(K, '勝手に鳴るピアノ', () => hasSeven('piano'), (v) => { setSeven('piano', v); if (!v && world.piano) world.piano.until = 0; });
+  dev.toggle(K, '動く石こう像', () => hasSeven('statue'), (v) => setSeven('statue', v));
+  dev.action(E, 'ピアノを鳴らす', () => { F.monsters = true; setSeven('piano', true); wonders.play(); });
   const LF = '体力';
   dev.action(LF, '体力を満タン', () => { life.heal(); drawHp(); });
   dev.action(LF, '体力を1つ減らす', () => { P.invulnT = 0; if (life.damage(1, 'dev')) { SND.sting(); hurt(); } });

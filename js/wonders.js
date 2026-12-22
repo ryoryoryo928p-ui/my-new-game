@@ -12,6 +12,11 @@ export const WONDER = {   // 数字は仮。ここだけ直せばよい
   kinjiro: { first: 60, walk: 0.9, chase: 2.2, hearWalk: 5, hearRun: 11, gone: 25, slain: 180, warn: 9 },
 };
 
+// 1回のプレイで出る七不思議。ぜんぶ出すと多いので、この中から毎回ランダムに選ぶ
+export const SEVEN = ['hanako', 'piano', 'kinjiro', 'statue'];   // 花子さん（呪いの日記）・ピアノ・金次郎像・石こう像
+export const sevenCount = (players) => (players >= 3 ? 3 : 2);
+export const rollSeven = (players) => [...SEVEN].sort(() => Math.random() - 0.5).slice(0, sevenCount(players));
+
 function cv(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
 const rect = (g, col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
 // 二宮金次郎像（20×32）：はちまき、背中のまき、手に本。目は閉じたまま、黒い筋が流れている
@@ -40,7 +45,8 @@ export function drawHand() {
 const tex = (c) => { const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; return t; };
 
 export function createWonders(scene, level, world, kage) {
-  const T = WONDER, opt = { piano: true, kinjiro: true };
+  const T = WONDER;
+  const on = (name) => (world.seven || []).includes(name);
   const P = level.landmarks.piano;
   const pather = createPather(level);
   // 金次郎像が歩く場所：1階の廊下
@@ -65,14 +71,14 @@ export function createWonders(scene, level, world, kage) {
     const ev = [];
     if (!enabled) { if (world.kinjiro?.form === 'walk') world.kinjiro = { form: 'wait', t: 10 }; if (world.piano) world.piano.until = 0; return ev; }
     // ピアノ
-    if (P && opt.piano) {
+    if (P && on('piano')) {
       const s = piano();
       if (world.time >= s.next) play();
       if (playing() && (noiseT -= dt) <= 0) { noiseT = 1; kage.noise(P.x, P.z + 1.5, T.piano.lure); }
     }
     // 金次郎像
     const k = kin();
-    if (!opt.kinjiro) { if (k.form === 'walk') world.kinjiro = { form: 'wait', t: 10 }; return ev; }
+    if (!on('kinjiro')) { if (k.form === 'walk') world.kinjiro = { form: 'wait', t: 10 }; return ev; }
     if (k.form === 'wait') { k.t -= dt; if (k.t <= 0) appear(players); return ev; }
     const near = players.filter((p) => !p.down && !p.hidden && !String(p.id).startsWith('b') && level.floorOf(p.z) === 0);
     for (const p of near) {
@@ -123,9 +129,9 @@ export function createWonders(scene, level, world, kage) {
   const seen = { x: 0, z: 0, on: false };
   // me：自分の状態。say：画面に出す文
   function sync(cam, t, dt, me, say) {
-    const on = playing();
-    hands.forEach((m, i) => { m.visible = on; m.position.y = 0.8 + Math.abs(Math.sin(t * 7 + i * 2)) * 0.07; m.position.z = P.z + (i ? 0.28 : -0.3) + Math.sin(t * 2.3 + i) * 0.14; });
-    if (on) {
+    const ringing = playing();
+    hands.forEach((m, i) => { m.visible = ringing; m.position.y = 0.8 + Math.abs(Math.sin(t * 7 + i * 2)) * 0.07; m.position.z = P.z + (i ? 0.28 : -0.3) + Math.sin(t * 2.3 + i) * 0.14; });
+    if (ringing) {
       if ((phraseT -= dt) <= 0) {
         phraseT = 2.6;
         const d = Math.hypot(P.x - me.x, P.z - me.z), same = level.floorOf(me.z) === level.floorOf(P.z);
@@ -133,7 +139,7 @@ export function createWonders(scene, level, world, kage) {
         if (!warned) { say('……どこかで、ピアノが鳴っている', 3); warned = true; }
       }
     } else { phraseT = 0; warned = false; }
-    const k = world.kinjiro, walking = k?.form === 'walk' && opt.kinjiro;
+    const k = world.kinjiro, walking = k?.form === 'walk' && on('kinjiro');
     body.visible = walking;
     if (!walking) { seen.on = false; return; }
     if (!seen.on || Math.hypot(k.x - seen.x, k.z - seen.z) > 2) Object.assign(seen, { x: k.x, z: k.z, on: true, warn: false });
@@ -148,5 +154,5 @@ export function createWonders(scene, level, world, kage) {
       if (d < T.kinjiro.warn && !seen.warn) { seen.warn = true; say('ゴトン……ゴトン……　近くに何かいる。止まっていれば、気づかれない', 4); }
     }
   }
-  return { simulate, sync, interactables, slash, play, appear, opt };
+  return { simulate, sync, interactables, slash, play, appear };
 }

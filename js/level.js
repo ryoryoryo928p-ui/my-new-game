@@ -247,6 +247,7 @@ export function buildLevel(scene, map, world) {
   }
   const look = new THREE.Vector3();
   function turnStatues(camera) {
+    if (!world.seven?.includes('statue')) return;   // 石こう像が動かない回
     camera.getWorldDirection(look);
     for (const h of statues) {
       const dx = h.position.x - camera.position.x, dz = h.position.z - camera.position.z, d = Math.hypot(dx, dz);

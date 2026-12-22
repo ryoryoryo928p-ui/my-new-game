@@ -26,12 +26,13 @@ export const TOOLS = {
 };
 const COMMON = ['salt', 'medkit', 'ward', 'rosary'];
 // 箱ごとの中身を決める（null は空っぽの箱）。種類はかぶらない
-export function rollBoxTools(n, players) {
+export function rollBoxTools(n, players, diary = true) {   // diary=false の回は、呪いの日記が出ない（花子さんが出ない回）
   const pool = [...COMMON].sort(() => Math.random() - 0.5);
   let rare = 0; const out = [];
   for (let i = 0; i < n; i++) {
     if (rare < TUNE.rareMax(players) && Math.random() < TUNE.rareChance) {
-      rare++; out.push(Math.random() < 0.5 ? 'katana' : 'diary'); continue;
+      const t = Math.random() < 0.5 ? 'katana' : 'diary';
+      if (t !== 'diary' || diary) { rare++; out.push(t); continue; }
     }
     out.push(pool.pop() || null);
   }
