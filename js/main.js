@@ -17,6 +17,7 @@ import { runTitle } from './title.js';
 import { STAGES } from './stages.js';
 import { loadStageMap } from './floors.js';
 import { cleanName, myName } from './name.js';
+import { createBots } from './bots.js';
 import { createOthers, torchShadow, PLAYER_COLORS, PLAYER_NAMES } from './others.js';
 import * as KB from './keys.js';
 import { openSettings, settingsOpen } from './settings.js';
@@ -103,7 +104,16 @@ async function boot(saved) {
   let startTime = 0;   // はじめて「はじめる」を押した時から数える
   const kage = createKagebo(scene, level, world);
   // 怪異から届く出来事（マルチでは、親から全員に届く）
+  // ボットの仲間（部屋を作った人か、ひとり用の自分の所で動かす）
+  const bots = createBots(level, world, {
+    revive: (id, by) => {
+      if (id === P.id) { life.revive(by); toast('ボットが助け起こしてくれた', 2); }
+      else net?.send(id, { t: 'revive', by });
+    },
+  });
+  bots.want = isGuest ? 0 : (choice.bots || 0);
   function onEvent(ev) {
+    if ((ev.type === 'touch' || ev.type === 'hanako') && bots.has(ev.player)) bots.hurt(ev.player, ev.type === 'hanako' ? TUNE.hanako.hit : 1);
     if (ev.type === 'lit') SND.hiss();
     if (ev.type === 'lurk') SND.whisper(0);
     if (isHost) net.broadcast({ t: 'ev', ev });
@@ -336,6 +346,7 @@ async function boot(saved) {
   dev.action(V, '地図をぜんぶ見せる', () => { mini.seen.fill(1); });
   dev.toggle(V, '位置と速さの表示', () => F.info, (v) => { F.info = v; $('devinfo').style.display = v ? 'block' : 'none'; });
   dev.toggle(K, '怪異', () => F.monsters, (v) => { F.monsters = v; }, 'OFF にすると、すべて消える');
+  dev.cycle(K, 'ボットの仲間', ['0', '1', '2', '3'], () => String(bots.want), (v) => { bots.want = +v; }, '人とあわせて4人まで');
   dev.action(K, '影法師を目の前に出す', () => { F.monsters = true; if (!kage.spawnInFront(camera)) toast('ここには出せない', 1); });
   dev.cycle(K, '影法師の数', ['0', '1', '3', '5', '8'], () => String(kage.opt.count), (v) => kage.setCount(+v));
   dev.toggle(K, '影法師を止める', () => kage.opt.frozen, (v) => { kage.opt.frozen = v; });
@@ -447,7 +458,7 @@ async function boot(saved) {
   let hostHeard = performance.now();
   let sendT = 0, worldT = 0;
   function friendTargets() {   // 倒れた仲間を「助け起こす」
-    if (!net) return [];
+    if (!net && !bots.count()) return [];
     return others.list().filter((s) => s && s.down && !s.hidden).map((s) => ({ x: s.x, z: s.z, r: 1.6, player: s.id, label: () => '助け起こす（長押し）', act: () => ({}) }));
   }
     let holding = false, holdT = 0, holdOf = null;
@@ -465,7 +476,7 @@ async function boot(saved) {
     if (on) { $('holdbar').style.width = Math.min(100, holdT / need * 100) + '%'; $('holdtxt').textContent = f.player ? '助け起こしている……' : f.holdLabel; }
   }
   function reviveFriend(id) {
-    if (isHost) net.send(id, { t: 'revive', by: P.id }); else net.send({ t: 'revive', target: id });
+    if (bots.has(id)) bots.revive(id); else if (isHost) net.send(id, { t: 'revive', by: P.id }); else net.send({ t: 'revive', target: id });
     SND.rise(); toast('仲間を助け起こした', 1.6);
   }
 
@@ -488,7 +499,7 @@ async function boot(saved) {
   function giveBattery() {
     if (!net) { toast('仲間がいないので、わたせない', 1.4); return; }
     if (!playing || P.life !== 'ok' || P.hiding) return;
-    const f = others.list().filter((q) => q && !q.hidden && Math.hypot(q.x - P.x, q.z - P.z) < 2.4).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0];
+    const f = others.list().filter((q) => q && !q.bot && !q.hidden && Math.hypot(q.x - P.x, q.z - P.z) < 2.4).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0];
     if (!f) { toast('近くに、わたせる仲間がいない', 1.6); return; }
     const i = P.inv.findIndex((it) => it.type === 'battery');
     if (i < 0) { toast('わたせる電池がない', 1.4); return; }
@@ -582,7 +593,8 @@ async function boot(saved) {
   function dispatchTarget(uid, out) {   // 親が、ほかの人への効き目を届ける
     for (const [k, t] of [['reviveId', 'revive'], ['healId', 'heal']]) {
       const to = out[k]; if (!to || to === uid) continue;
-      if (to === P.id) { if (t === 'revive') life.revive(uid); else { life.heal(life.MAX); drawHp(); } }
+      if (bots.has(to)) { if (t === 'revive') bots.revive(to); else bots.heal(to); }
+      else if (to === P.id) { if (t === 'revive') life.revive(uid); else { life.heal(life.MAX); drawHp(); } }
       else net?.send(to, t === 'revive' ? { t: 'revive', by: uid } : { t: 'heal' });
     }
   }
@@ -625,7 +637,7 @@ async function boot(saved) {
       else if (m.t === 'tool') { if (m.box && TOOLS[m.box.type] && m.req) { const out = resolveTool(id, m.box, m.req); dispatchTarget(id, out); net.send(id, { t: 'toolres', res: out }); } }
       else if (m.t === 'bye') { heard.delete(id); net.conns.get(id)?.close(); if (net.conns.delete(id)) net.emit('leave', id); }
       else if (m.t === 'unhide') { const h = world.hides.find((x) => x.id === m.id); if (h && h.occupant === id) h.occupant = null; }
-      else if (m.t === 'revive') { if (m.target === P.id) life.revive(id); else net.send(m.target, { t: 'revive', by: id }); }
+      else if (m.t === 'revive') { if (bots.has(m.target)) bots.revive(m.target); else if (m.target === P.id) life.revive(id); else net.send(m.target, { t: 'revive', by: id }); }
     });
   }
   if (isGuest) {
@@ -658,7 +670,7 @@ async function boot(saved) {
     if (isGuest && now - hostHeard > 30000 && !document.body.classList.contains('lost')) net.emit('lost');
     if (isHost) for (const [id, t0] of heard) if (now - t0 > 30000) { heard.delete(id); net.conns.get(id)?.close(); if (net.conns.delete(id)) net.emit('leave', id); }
     if (isHost) {
-      netPlayers = [myState(), ...remote.values()];
+      netPlayers = [myState(), ...remote.values(), ...bots.list()];
       if (worldT <= 0) { worldT = 1 / 10; net.broadcast({ t: 'world', w: snapshotWorld(world), players: netPlayers }); }
     }
   }
@@ -679,7 +691,13 @@ async function boot(saved) {
       if (playing || isHost) hanako.simulate(dt, pl, F.monsters).forEach(onEvent);
     }
     if (P.box && P.box.cd > 0) P.box.cd = Math.max(0, P.box.cd - dt);
-    if (net) netTick(dt);
+    if (!isGuest && (playing || isHost)) {
+      const ev2 = [];
+      bots.update(dt, [myState(), ...remote.values()], ev2);
+      ev2.forEach(onEvent);
+      if (bots.count()) life.opt.rule = 'team';   // 仲間がいるときは、倒れたら助けを待つ
+    }
+    if (net) netTick(dt); else netPlayers = [myState(), ...bots.list()];
     others.update(netPlayers, P.id, camera, dt);
     if (world.flags.cleared && !won) win();   // だれかが玄関を開けたら、全員で脱出
     kage.sync(camera, dt);
