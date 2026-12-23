@@ -108,7 +108,7 @@ export function buildLevel(scene, map, world) {
   const floorMat = (x, y) => {
     const r = roomAt(x + 0.5, y + 0.5);
     if (!r || r.type === 'stairs') return M.corridor;
-    return { toilet: M.tile, entrance: M.concrete, science: M.tile, broadcast: M.corridor, storage: M.concrete }[r.type] || M.wood;
+    return { toilet: M.tile, entrance: M.concrete, science: M.tile, cooking: M.tile, lunch: M.tile, broadcast: M.corridor, storage: M.concrete }[r.type] || M.wood;
   };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const c = at(x, y);
@@ -523,18 +523,37 @@ export function buildLevel(scene, map, world) {
         }
         break;
       }
-      case 'gym': {   // 体育館：舞台、バスケットゴール、とび箱とマットの山（かくれ場所になる）、ボール
-        box(M.darkWood, x1 - 1.6, 0.4, cz, 3, 0.8, r.h - 2); box(M.red, x1 - 0.2, 1.9, cz, 0.2, 2.2, r.h - 2); solid(x1 - 3.1, z0 + 1, x1, z1 - 1);   // 舞台と幕
-        for (const [hx, s] of [[x0 + 0.5, 1], [x1 - 3.4, -1]]) {
-          box(M.white, hx, 2.3, cz, 0.08, 0.7, 1.1); box(M.red, hx + s * 0.25, 2.05, cz, 0.4, 0.04, 0.4); box(M.darkMetal, hx - s * 0.2, 2.3, cz, 0.35, 0.08, 0.08);
+      case 'cooking': {   // 家庭科室：調理台（流しつき）と冷蔵庫
+        for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+          const x = x0 + 3.5 + i * 6, z = z0 + 3 + j * 4;
+          box(M.white, x, 0.42, z, 2.6, 0.84, 1.2); box(M.metal, x, 0.86, z, 2.7, 0.04, 1.3); box(M.darkMetal, x - 0.7, 0.89, z, 0.6, 0.02, 0.6); box(M.metal, x - 0.7, 1.05, z - 0.35, 0.05, 0.3, 0.05);
+          box(M.black, x + 0.7, 0.9, z, 0.5, 0.05, 0.5);
+          solid(x - 1.35, z - 0.65, x + 1.35, z + 0.65);
         }
-        for (const [bx, bz] of [[x0 + 7, z0 + 2.6], [x0 + 13, z0 + 7.2], [x0 + 19, z0 + 3]]) {   // とび箱
+        box(M.white, x1 - 0.45, 0.95, z1 - 2, 0.8, 1.9, 1.1); box(M.metal, x1 - 0.87, 1.1, z1 - 1.7, 0.03, 0.5, 0.05); solid(x1 - 0.85, z1 - 2.55, x1, z1 - 1.45);
+        break;
+      }
+      case 'lunch': {   // 給食室：大きな鍋と配ぜんワゴン
+        for (let k = 0; k < 3; k++) { const x = x0 + 3 + k * 4; box(M.metal, x, 0.5, z1 - 1.2, 1.4, 1.0, 1.4); box(M.darkMetal, x, 1.04, z1 - 1.2, 1.5, 0.08, 1.5); solid(x - 0.75, z1 - 1.95, x + 0.75, z1 - 0.45); }
+        for (const [wx, wz] of [[x0 + 2.5, z0 + 3.5], [x0 + 7, z0 + 5], [x0 + 11.5, z0 + 3]]) {
+          for (const y of [0.3, 0.75, 1.2]) box(M.metal, wx, y, wz, 1.3, 0.04, 0.7);
+          for (const [dx, dz] of [[-0.6, -0.3], [0.6, -0.3], [-0.6, 0.3], [0.6, 0.3]]) box(M.darkMetal, wx + dx, 0.62, wz + dz, 0.05, 1.24, 0.05);
+          box(M.white, wx - 0.25, 0.9, wz, 0.45, 0.25, 0.45); solid(wx - 0.68, wz - 0.38, wx + 0.68, wz + 0.38);
+        }
+        break;
+      }
+      case 'gym': {   // 体育館（別棟）：舞台（西）、バスケットゴール、とび箱とマットの山（かくれ場所になる）、ボール
+        box(M.darkWood, x0 + 1.6, 0.4, cz, 3, 0.8, r.h - 3); box(M.red, x0 + 0.2, 1.9, cz, 0.2, 2.2, r.h - 3); solid(x0, z0 + 1.5, x0 + 3.1, z1 - 1.5);   // 舞台と幕
+        for (const [hx, s] of [[x0 + 3.5, 1], [x1 - 0.5, -1]]) {
+          box(M.white, hx, 2.3, cz - 3, 0.08, 0.7, 1.1); box(M.red, hx + s * 0.25, 2.05, cz - 3, 0.4, 0.04, 0.4); box(M.darkMetal, hx - s * 0.2, 2.3, cz - 3, 0.35, 0.08, 0.08);
+        }
+        for (const [bx, bz] of [[x0 + 8, z0 + 2.6], [x0 + 14, z0 + 8], [x0 + 20, z0 + 3.5], [x0 + 23, z0 + 10.5]]) {   // とび箱
           for (let k = 0; k < 5; k++) box(k === 4 ? M.white : M.brown, bx, 0.16 + k * 0.3, bz, 1.8 - k * 0.12, 0.28, 0.9 - k * 0.05);
           solid(bx - 0.9, bz - 0.45, bx + 0.9, bz + 0.45);
         }
-        for (const [mx, mz] of [[x0 + 3, z0 + 8.6], [x0 + 22, z0 + 7.6]]) { for (let k = 0; k < 6; k++) box(k % 2 ? M.white : M.partition, mx + (R() - 0.5) * 0.15, 0.09 + k * 0.16, mz, 2.4, 0.15, 1.2); solid(mx - 1.25, mz - 0.65, mx + 1.25, mz + 0.65); }
-        for (let k = 0; k < 9; k++) box(M.cardboard, x0 + 2 + R() * 22, 0.14, z0 + 1 + R() * 8, 0.26, 0.26, 0.26, R() * 3);   // 転がったボール
-        for (let k = 0; k <= 2; k++) box(M.white, x0 + 3 + k * 10, 0.006, cz, 0.08, 0.008, r.h - 1.5);   // コートの線
+        for (const [mx, mz] of [[x0 + 7, z0 + 11], [x0 + 22, z0 + 7.6]]) { for (let k = 0; k < 6; k++) box(k % 2 ? M.white : M.partition, mx + (R() - 0.5) * 0.15, 0.09 + k * 0.16, mz, 2.4, 0.15, 1.2); solid(mx - 1.25, mz - 0.65, mx + 1.25, mz + 0.65); }
+        for (let k = 0; k < 9; k++) box(M.cardboard, x0 + 4 + R() * 22, 0.14, z0 + 1 + R() * 12, 0.26, 0.26, 0.26, R() * 3);   // 転がったボール
+        for (let k = 0; k <= 2; k++) box(M.white, x0 + 5 + k * 10, 0.006, cz, 0.08, 0.008, r.h - 1.5);   // コートの線
         break;
       }
       case 'storage': {
