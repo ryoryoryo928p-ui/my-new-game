@@ -65,11 +65,11 @@ export function createOthers(scene, reach) {
   const glowTex = toTex(glowCanvas());
   const Z = new THREE.Vector3(0, 0, 1), dir = new THREE.Vector3();
 
-  function make(id) {
-    const color = colorOf(id);
+  function make(id, colorId = id) {
+    const color = colorOf(colorId);
     const tex = {
       ...personTex(color, null, ''),
-      tag: toTex(tagCanvas(color, PLAYER_NAMES[id] || id, false)), tagDown: toTex(tagCanvas(color, '倒れた！', true)),
+      tag: toTex(tagCanvas(color, PLAYER_NAMES[colorId] || colorId, false)), tagDown: toTex(tagCanvas(color, '倒れた！', true)),
     };
     const mat = new THREE.MeshLambertMaterial({ map: tex.front, alphaTest: 0.5, side: THREE.DoubleSide });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(H / 2, H), mat);
@@ -77,6 +77,10 @@ export function createOthers(scene, reach) {
     const g = new THREE.Group(); g.add(mesh);
     const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex.tag, fog: false, transparent: true, depthTest: true }));
     tag.renderOrder = 5; g.add(tag);
+    mesh.castShadow = true;
+    // 足もとの影。鏡の偽物には出さない（見分け方）
+    const blob = new THREE.Mesh(new THREE.CircleGeometry(0.42, 18), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false }));
+    blob.rotation.x = -Math.PI / 2; blob.position.y = 0.015; blob.scale.y = 0.7; g.add(blob);
     scene.add(g);
     // 手の懐中電灯（ワールドに直接置く）
     const torch = new THREE.SpotLight(0xfff1d6, 14, 22, 0.42, 0.55, 1.4);
@@ -85,12 +89,12 @@ export function createOthers(scene, reach) {
     cone.renderOrder = 4; scene.add(cone);
     const lamp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, fog: false, transparent: true, depthWrite: false }));
     lamp.renderOrder = 6; scene.add(lamp);
-    return { id, g, mesh, tag, torch, tgt, cone, lamp, tex, color, toolKey: '/' + cleanSkin(''), nameKey: '', color, x: 0, y: 1.55, z: 0, s: null };
+    return { id, g, mesh, blob, tag, torch, tgt, cone, lamp, tex, color, toolKey: '/' + cleanSkin(''), nameKey: '', color, x: 0, y: 1.55, z: 0, s: null };
   }
   function dispose(v) {
     scene.remove(v.g, v.torch, v.tgt, v.cone, v.lamp);
     for (const t of Object.values(v.tex)) t.dispose();
-    v.mesh.geometry.dispose(); v.mesh.material.dispose(); v.tag.material.dispose(); v.cone.material.dispose(); v.lamp.material.dispose();
+    v.mesh.geometry.dispose(); v.mesh.material.dispose(); v.blob.geometry.dispose(); v.blob.material.dispose(); v.tag.material.dispose(); v.cone.material.dispose(); v.lamp.material.dispose();
   }
 
   // players：親から届いた全員の状態（自分の分は myId で外す）
@@ -100,7 +104,7 @@ export function createOthers(scene, reach) {
       if (s.id === myId) continue;
       seen.add(s.id);
       let v = views.get(s.id);
-      if (!v) { v = make(s.id); v.x = s.x; v.z = s.z; views.set(s.id, v); }
+      if (!v) { v = make(s.id, s.colorId); v.x = s.x; v.z = s.z; views.set(s.id, v); }
       v.s = s;
     }
     for (const [id, v] of views) {
@@ -109,9 +113,13 @@ export function createOthers(scene, reach) {
       const k = Math.min(1, dt * 12);
       const nm = cleanName(s.name);
       if (nm !== v.nameKey) {   // 名前が届いた・変わったら、名札を描きなおす
-        v.nameKey = nm; v.tex.tag.dispose(); v.tex.tag = toTex(tagCanvas(v.color, nm || PLAYER_NAMES[id] || id, false));
+        v.nameKey = nm; v.tex.tag.dispose(); v.tex.tag = toTex(tagCanvas(v.color, nm || PLAYER_NAMES[s.colorId || id] || id, false));
       }
-      v.x += (s.x - v.x) * k; v.z += (s.z - v.z) * k; v.y += (s.y - v.y) * k;
+      if (s.fake) {   // 偽物は、ときどき止まっては飛ぶように進み、首がかたむく
+        if ((v.hop = (v.hop || 0) - dt) <= 0) { v.hop = 0.3 + Math.random() * 0.15; v.x = s.x; v.z = s.z; v.tilt = Math.random() < 0.3 ? (Math.random() - 0.5) * 0.3 : 0; }
+        v.y = s.y;
+      } else { v.x += (s.x - v.x) * k; v.z += (s.z - v.z) * k; v.y += (s.y - v.y) * k; }
+      v.mesh.castShadow = !s.fake; v.blob.visible = !s.fake && !s.down;
       const look = (s.tool || '') + '/' + cleanSkin(s.skin);
       if (look !== v.toolKey) {   // 持っている道具が変わったら、絵を描きなおす
         v.toolKey = look;
@@ -131,7 +139,7 @@ export function createOthers(scene, reach) {
       v.mesh.material.map = s.down ? (facing >= 0 ? v.tex.dfront : v.tex.dback) : (facing >= 0 ? v.tex.front : v.tex.back);
       v.mesh.scale.x = lateral >= 0 ? 1 : -1;
       if (s.down) { v.mesh.rotation.set(-Math.PI / 2, 0, Math.atan2(tx, tz)); v.mesh.position.y = 0.08; }
-      else { v.mesh.rotation.set(0, Math.atan2(tx, tz), 0); v.mesh.position.y = H / 2; }
+      else { v.mesh.rotation.set(0, Math.atan2(tx, tz), v.tilt || 0); v.mesh.position.y = H / 2; }
       // 名札：遠いほど大きく、遠くからでも見える
       const sc = dist < 5 ? Math.max(0.3, dist / 5) : Math.max(1, dist * 0.1);   // 近くでは小さく（ボタンや景色をかくさない）
       v.tag.material.map = s.down ? v.tex.tagDown : v.tex.tag;
@@ -155,6 +163,6 @@ export function createOthers(scene, reach) {
       v.lamp.material.opacity = 0.35 + 0.65 * Math.max(0, facing);   // こちらに向けているほど、まぶしく見える
     }
   }
-  const list = () => [...views.values()].map((v) => v.s).filter(Boolean);
+  const list = () => [...views.values()].map((v) => v.s).filter((s) => s && !s.fake);   // 偽物は、仲間に数えない
   return { update, list, views };
 }

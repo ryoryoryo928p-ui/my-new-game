@@ -18,7 +18,7 @@ export const WONDER = {   // 数字は仮。ここだけ直せばよい
 };
 
 // 1回のプレイで出る七不思議。ぜんぶ出すと多いので、この中から毎回ランダムに選ぶ
-export const SEVEN = ['piano', 'kinjiro', 'doll', 'portrait'];   // ピアノ・金次郎像・人体模型・肖像画（花子さんは呪いの日記で出るので数えない。石こう像は飾りで毎回いる）
+export const SEVEN = ['piano', 'kinjiro', 'doll', 'portrait', 'mirror'];   // ピアノ・金次郎像・人体模型・肖像画・鏡（花子さんは呪いの日記で出るので数えない。石こう像は飾りで毎回いる）
 // いまは、人数に関係なくぜんぶ出す。増えてしぼりたくなったら、例：(players >= 3 ? 3 : 2)
 export const sevenCount = (players) => SEVEN.length;
 export const rollSeven = (players) => [...SEVEN].sort(() => Math.random() - 0.5).slice(0, sevenCount(players));

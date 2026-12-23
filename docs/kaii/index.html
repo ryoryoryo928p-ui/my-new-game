@@ -166,6 +166,8 @@ const K = [
  {g:'g3', id:'W', name:'二宮金次郎像', tag:'七不思議', make:'drawKinjiro', note:'夜の1階の廊下を歩きまわる。目が見えないので、止まっていれば通り過ぎる。足音を聞くと寄ってくる。', pal:{}, art:['.']},
  {g:'g3', id:'Y7', name:'人体模型', tag:'七不思議', make:'drawDoll', note:'理科室にいる。見ていない間だけ近づいてくる。見ていれば止まる。',
   pal:{}, art:['.']},
+ {g:'g3', id:'Z', name:'大鏡', tag:'七不思議', make:'drawMirror', zoom:4, note:'廊下のつきあたり（場所は回ごとに変わる）。3回たたくと割れる。', pal:{}, art:['.']},
+ {g:'g3', id:'Z2', name:'鏡の偽物', tag:'七不思議', make:'fake', zoom:3, note:'だれかとそっくり。足もとに影がなく、動きがカクカクする。近づかれるとハートが1つ減る。', pal:{}, art:['.']},
  {g:'g3', id:'Y8', name:'音楽室の肖像画', tag:'七不思議', make:'drawPortrait', zoom:5, note:'ピアノが静かな間に目をさまし、視線を引っぱる。',
   pal:{}, art:['.']},
  {g:'g3', id:'X', name:'ひとりでに鳴るピアノの手', tag:'七不思議', make:'drawHand', zoom:5, note:'音楽室のピアノが鳴る間、鍵の上に白い手が出る。ふたを閉じると止まる。', pal:{}, art:['.']},
@@ -301,7 +303,24 @@ function drawPlayer(shirt, back, down, tool) {
 }
 
 
-const MAKE = { drawPortrait: () => drawPortrait(0), drawDoll: () => drawDoll(), skin1: () => drawPerson('#3e6cb0', false, false, null, '111'), skin2: () => drawPerson('#4f9a52', false, false, null, '222'), skin3: () => drawPerson('#c9a23a', false, false, null, '033'), drawKinjiro, drawHand, drawSeal, drawRoam, player0: () => drawPlayer('#b0413e', false, false, 'salt'), player1: () => drawPlayer('#3e6cb0', false, false, 'medkit'), player2: () => drawPlayer('#4f9a52', false, false, null), player3: () => drawPlayer('#c9a23a', false, false, 'rosary') };
+function drawMirror(hits = 0) {
+  const c = document.createElement('canvas'); c.width = 32; c.height = 48;
+  const g = c.getContext('2d'), R = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  R('#3a2718', 0, 0, 32, 48); R('#6a4a2a', 1, 1, 30, 46); R('#2a1c10', 3, 3, 26, 42);
+  if (hits < 3) {
+    R('#38506a', 4, 4, 24, 40); R('#4a6888', 4, 4, 24, 14);
+    for (let i = 0; i < 14; i++) { R('#b8d0e8', 7 + i, 30 - i * 2, 1, 2); if (i < 9) R('#8aa8c8', 17 + i, 40 - i * 2, 1, 2); }
+    R('#1a2430', 13, 22, 7, 7); R('#1a2430', 11, 29, 11, 15);   // うっすら映る人影
+  } else {
+    R('#0a0c10', 4, 4, 24, 40);
+    for (const [x, y, w, h] of [[4, 4, 6, 9], [22, 4, 6, 5], [4, 36, 5, 8], [20, 38, 8, 6], [25, 20, 3, 7]]) R('#4a6888', x, y, w, h);
+  }
+  const crack = (pts) => { for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i], n = Math.max(Math.abs(bx - ax), Math.abs(by - ay)); for (let k = 0; k <= n; k++) R('#e8f4ff', Math.round(ax + (bx - ax) * k / n), Math.round(ay + (by - ay) * k / n), 1, 1); } };
+  if (hits >= 1) { crack([[16, 24], [10, 16], [5, 14]]); crack([[16, 24], [23, 20], [27, 12]]); }
+  if (hits >= 2) { crack([[16, 24], [13, 34], [6, 40]]); crack([[16, 24], [22, 33], [26, 43]]); crack([[16, 24], [17, 12], [14, 5]]); }
+  return c;
+}
+const MAKE = { drawMirror: () => drawMirror(0), fake: () => drawPerson('#b0413e', false, false, null, ''), drawPortrait: () => drawPortrait(0), drawDoll: () => drawDoll(), skin1: () => drawPerson('#3e6cb0', false, false, null, '111'), skin2: () => drawPerson('#4f9a52', false, false, null, '222'), skin3: () => drawPerson('#c9a23a', false, false, null, '033'), drawKinjiro, drawHand, drawSeal, drawRoam, player0: () => drawPlayer('#b0413e', false, false, 'salt'), player1: () => drawPlayer('#3e6cb0', false, false, 'medkit'), player2: () => drawPlayer('#4f9a52', false, false, null), player3: () => drawPlayer('#c9a23a', false, false, 'rosary') };
 const sprite = (k) => {
   if (k.make) return MAKE[k.make]();
   const a = pad(k.art), c = document.createElement('canvas'); c.width = a[0].length; c.height = a.length;

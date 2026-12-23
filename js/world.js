@@ -13,6 +13,7 @@ export function createWorld() {
     kinjiro: null,  // 二宮金次郎像 { form:'wait'|'walk', x, z, ... }
     doll: null,     // 人体模型 { x, z, awake, moving, rest, lost }
     lurker: null,   // 徘徊する花子さん（マルチ専用）{ form, t, x, z, trapped:[id] }
+    mirror: null,   // 鏡の七不思議 { spot, hits, form, t, x, z, fx, fz, of }
     hanako: null,   // 花子さん { form:'sealed'|'roam', x, z, ... }
     hanakoRoom: null,   // この回に花子さんが出る女子トイレ（'toilet'=1階, 'toilet2'=2階）
     seven: null,    // この回に出る七不思議（数は js/wonders.js の sevenCount）
@@ -35,7 +36,7 @@ export function applyWorld(w, data) {
   if ('hanako' in data) w.hanako = data.hanako;
   if (data.hanakoRoom) w.hanakoRoom = data.hanakoRoom;
   if (Array.isArray(data.seven)) w.seven = data.seven;
-  for (const k of ['piano', 'kinjiro', 'doll', 'lurker']) if (k in data) w[k] = data[k];
+  for (const k of ['piano', 'kinjiro', 'doll', 'lurker', 'mirror']) if (k in data) w[k] = data[k];
   for (const k of ['roles', 'missions', 'stats', 'results', 'betrayal', 'traitor', 'vote', 'log']) if (data[k] !== undefined) w[k] = data[k];
   if (data.nextId) w.nextId = data.nextId;
   (data.hides || []).forEach((h) => { const m = w.hides.find((x) => x.id === h.id); if (m) m.occupant = h.occupant; });
