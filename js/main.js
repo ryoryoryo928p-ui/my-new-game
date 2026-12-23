@@ -119,7 +119,7 @@ async function boot(saved) {
   });
   bots.want = isGuest ? 0 : (choice.bots || 0);
   // ---- 花子さんの封印（3番目の個室をノックするミニゲーム）----
-  const stall = { x: hanako.SEAL.x - 1.1, z: hanako.SEAL.z };
+  const stall = { get x() { return hanako.SEAL.x - 1.1; }, get z() { return hanako.SEAL.z; } };
   const lurker = createLurker(scene, level, world);
   let knockMode = 'seal';
   const trapped = () => world.lurker?.trapped || [];
@@ -390,6 +390,8 @@ async function boot(saved) {
   if (!world.items.length && !isGuest) items.placeAll(net ? net.conns.size + 1 : 1);
   if (!world.seven && !isGuest) world.seven = rollSeven((net ? net.conns.size + 1 : 1) + bots.want);   // この回の七不思議（箱より先に決める）
   if (!world.boxes.length && !isGuest) boxes.placeAll(net ? net.conns.size + 1 : 1);
+  if (!world.hanakoRoom && !isGuest) { const rooms = Object.keys(level.landmarks.hanakoSpots); world.hanakoRoom = rooms[Math.floor(Math.random() * rooms.length)]; }   // 1階か2階の女子トイレ
+  level.useHanako(world.hanakoRoom);
   if (!world.hanako && !isGuest) hanako.reset();   // 電池は、人数がふえた分だけふやす
   if (authority && !Object.keys(world.roles).length) world.roles = { ...(choice.roles || {}) };
   if (net) life.opt.rule = 'team';   // マルチでは、倒れたら仲間を待つ   // 鍵や電池を、毎回ちがう場所に置く
@@ -965,6 +967,7 @@ async function boot(saved) {
     if (world.flags.cleared && world.results && !won) win();   // だれかが玄関を開けたら、全員で脱出
     kage.sync(camera, dt);
     hanako.sync(camera, t);
+    level.useHanako(world.hanakoRoom);   // 参加した人は、親から届いた場所に合わせる
     lurker.sync(camera, t);
     if (playing && !world.flags.cleared && wonders.gaze(dt, P)?.first) toast('肖像画と目が合った！　視線が引っぱられる……物かげへ！', 3);
     wonders.sync(camera, t, dt, P, toast);

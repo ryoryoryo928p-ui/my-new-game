@@ -13,7 +13,7 @@ INFO = {
   'entrance': ('出口のガラス戸、かさ立て、ロッカー', ''),
   'nurse': ('ベッド6台、衝立、長いす、丸テーブル、車いす、担架、薬品棚、身長計と体重計、視力検査表、打ちつけた外への扉', ''),
   'science': ('実験台6つと丸いす、標本の棚、戸棚、流し、掛け図', '人体模型（目を離すと近づく）'),
-  'toilet': ('個室3つ、洗面台と鏡', '花子さん（3番目の個室）'),
+  'toilet': ('個室3つ、洗面台と鏡', '花子さん（1階か2階のどちらか、回ごと）'),
   'boys': ('個室2つ、小便器、洗面台と鏡', ''),
   'storage': ('段ボール。鍵つきの部屋', '安全（怪異は入れない）'),
   'cooking': ('調理台4つと丸いす、鍋の棚、冷蔵庫', ''),
@@ -76,7 +76,7 @@ def floor(path, title):
         if r['type'] == 'stairs': continue
         things, kaii = INFO.get(r['type'], ('', ''))
         if r.get('boys'): what, kaii = INFO['boys'][0], ''
-        if r['id'] == 'toilet2': kaii = ''
+        if r['id'] == 'toilet2': kaii = '花子さん（1階か2階のどちらか、回ごと）'
         kaii = '　'.join(x for x in (kaii, NOTE.get(r['id'], '')) if x)
         found = '、'.join(dict.fromkeys(n for _, n in marks.get(r['id'], [])))
         table.append(f'<tr><td>{E(r["name"])}</td><td>{E(things)}</td><td>{E(kaii) or "—"}</td><td>{E(found) or "—"}</td></tr>')
@@ -100,7 +100,7 @@ table{{border-collapse:collapse;width:100%;min-width:640px}} th,td{{border:1px s
 {floor('data/school-1f.json', '1階')}
 {floor('data/school-2f.json', '2階')}
 <h2>校内を動く怪異</h2>
-<ul><li>影法師：1階と2階のどこでも。扉は開けられない。</li><li>二宮金次郎像：1階の廊下を歩く。止まっていれば通り過ぎる。</li><li>花子さん（呪いの日記）：日記を使うと校内を追ってくる。</li><li>徘徊する花子さん：2人以上のマルチで、1階の女子トイレの個室で見つけると始まる。捕まるとトイレに閉じ込められる。</li></ul>
+<ul><li>影法師：1階と2階のどこでも。扉は開けられない。</li><li>二宮金次郎像：1階の廊下を歩く。止まっていれば通り過ぎる。</li><li>花子さん（呪いの日記）：日記を使うと校内を追ってくる。</li><li>徘徊する花子さん：2人以上のマルチで、花子さんがいる回の女子トイレ（1階か2階）で見つけると始まる。捕まるとトイレに閉じ込められる。</li></ul>
 <h2>鍵と出口の順番</h2>
 <p>渡り廊下で東館へ行き、2階で校長室の鍵を見つける → 西館の校長室で玄関の鍵 → 昇降口から脱出。倉庫の鍵は1階で、倉庫には電池がある。</p>
 </main></body></html>
