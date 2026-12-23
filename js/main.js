@@ -10,6 +10,7 @@ import { createItems } from './items.js';
 import { createBoxes } from './boxes.js';
 import { createHanako } from './hanako.js';
 import { createWonders, rollSeven } from './wonders.js';
+import { createMirror } from './mirror.js';
 import { mySkin } from './skin.js';
 import { createHands } from './hands.js';
 import { TOOLS, TUNE, newBox } from './tools.js';
@@ -110,6 +111,7 @@ async function boot(saved) {
   const kage = createKagebo(scene, level, world);
   // 怪異から届く出来事（マルチでは、親から全員に届く）
   const wonders = createWonders(scene, level, world, kage);
+  const mirror = createMirror(scene, level, world, kage);
   // ボットの仲間（部屋を作った人か、ひとり用の自分の所で動かす）
   const bots = createBots(level, world, {
     revive: (id, by) => {
@@ -173,6 +175,9 @@ async function boot(saved) {
     if (ev.type === 'gaze' && ev.player === P.id) { SND.whisper(0); toast('肖像画に見られた……　影法師に、場所を知られた', 3); }
     if (ev.type === 'doll' && ev.player === P.id) {
       if (life.damage(1, 'doll')) { SND.sting(); hurt(); knock.close(); toast('……人体模型に、つかまれた', 2.5); }
+    }
+    if (ev.type === 'mirrorhit' && ev.player === P.id) {
+      if (life.damage(1, 'mirror')) { SND.sting(); hurt(); knock.close(); toast('……仲間じゃない！　偽物にさわられた', 2.5); }
     }
     if (ev.type === 'kinjiro' && ev.player === P.id) {
       if (life.damage(1, 'kinjiro')) { SND.sting(); hurt(); knock.close(); toast('……金次郎像に、ぶつかられた', 2.5); }
@@ -569,6 +574,9 @@ async function boot(saved) {
   dev.toggle(K, '人体模型', () => hasSeven('doll'), (v) => setSeven('doll', v));
   dev.action(K, '人体模型を後ろに出す', () => { const x = P.x + Math.sin(P.yaw) * 4, z = P.z + Math.cos(P.yaw) * 4; if (level.blocked(Math.floor(x), Math.floor(z))) { toast('後ろが4mあいている所で使ってね', 2); return; } F.monsters = true; setSeven('doll', true); world.doll = { x, z, awake: true, moving: false, rest: 0, lost: 0 }; });
   dev.toggle(K, '勝手に鳴るピアノ', () => hasSeven('piano'), (v) => { setSeven('piano', v); if (!v && world.piano) world.piano.until = 0; });
+  dev.toggle(K, '鏡の偽物', () => hasSeven('mirror'), (v) => setSeven('mirror', v));
+  dev.action(K, '偽物を近くに出す', () => { F.monsters = true; setSeven('mirror', true); const x = P.x - Math.sin(P.yaw) * 5, z = P.z - Math.cos(P.yaw) * 5; if (level.blocked(Math.floor(x), Math.floor(z))) { toast('前が5mあいている所で使ってね', 2); return; } mirror.appear(playersForWorld(), { x, z }); });
+  dev.action(WP, '鏡の前', () => { const s = mirror.spot(); Object.assign(P, { x: s.x + Math.sin(s.ry) * 2.5, z: s.z, yaw: s.ry, pitch: 0 }); });
   dev.action(E, 'ピアノを鳴らす', () => { F.monsters = true; setSeven('piano', true); wonders.play(); });
   const LF = '体力';
   dev.action(LF, '体力を満タン', () => { life.heal(); drawHp(); });
@@ -676,7 +684,7 @@ async function boot(saved) {
   function findFocus() {
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
     let best = null, bestD = 9;
-    for (const it of [...level.interactables, ...items.interactables(), ...boxes.interactables(), ...wonders.interactables(), ...knockSpots(), ...nurseSpot(), ...friendTargets()]) {
+    for (const it of [...level.interactables, ...items.interactables(), ...boxes.interactables(), ...wonders.interactables(), ...mirror.interactables(), ...knockSpots(), ...nurseSpot(), ...friendTargets()]) {
       const dx = it.x - P.x, dz = it.z - P.z, d = Math.hypot(dx, dz);
       if (d > (it.r || 1.7)) continue;
       if ((dx * fx + dz * fz) / (d || 1) < 0.45) continue;
@@ -804,7 +812,7 @@ async function boot(saved) {
         const h = world.hanako;
         let stunned = false;
         if (h?.form === 'roam') { const dx = h.x - a.x, dz = h.z - a.z, d = Math.hypot(dx, dz); if (d < TUNE.katanaRange + 0.5 && (dx * a.fx + dz * a.fz) / (d || 1) > 0.2) { hanako.stun(TUNE.stunSec); stunned = true; } }
-        const cut = wonders.slash(a, TUNE.katanaRange);
+        const cut = wonders.slash(a, TUNE.katanaRange) || mirror.slash(a, TUNE.katanaRange);
         out.msg = cut ? `妖刀が、${cut}を斬った。しばらくは出てこない` : stunned ? '妖刀が花子さんをひるませた！　逃げろ！' : n ? `妖刀で${n}体を斬った` : '妖刀を振った……（なにもいない）';
         break;
       }
@@ -847,7 +855,7 @@ async function boot(saved) {
     toolHud();
   }
   function hostAct(id, m) {   // 親：子から届いた「調べる」を、親の世界でおこなう
-    const it = [...level.interactables, ...items.interactables(), ...boxes.interactables(), ...wonders.interactables()].find((x) => x.key === m.key);
+    const it = [...level.interactables, ...items.interactables(), ...boxes.interactables(), ...wonders.interactables(), ...mirror.interactables()].find((x) => x.key === m.key);
     if (!it) return;
     const p = { id, inv: Array.isArray(m.inv) ? m.inv.slice(0, 4) : [], invMax: 4, box: m.box || null };
     const res = it.act(p) || {};
@@ -947,6 +955,7 @@ async function boot(saved) {
       kage.simulate(dt, pl, F.monsters).forEach(onEvent);
       if (playing || isHost) hanako.simulate(dt, pl, F.monsters).forEach(onEvent);
       if (playing || isHost) wonders.simulate(dt, pl, F.monsters).forEach(onEvent);
+      if (playing || isHost) mirror.simulate(dt, pl, F.monsters && (world.seven || []).includes('mirror')).forEach(onEvent);
       // 徘徊する花子さんは、人が2人以上のマルチだけ（呪いの日記が起きている間は出ない）
       if (net) lurker.simulate(dt, pl.filter((p) => !p.bot && !bots.has(p.id)), F.monsters && net.conns.size > 0 && !world.flags.curse).forEach(onEvent);
     }
@@ -963,7 +972,9 @@ async function boot(saved) {
     voteHud();
     if (isHost) wipeCheck(dt);
     if (net) netTick(dt); else netPlayers = [myState(), ...bots.list()];
-    others.update(netPlayers, P.id, camera, dt);
+    const fake = mirror.fakePlayer(netPlayers);
+    others.update(fake ? [...netPlayers, fake] : netPlayers, P.id, camera, dt);
+    mirror.sync(P, toast, (world.seven || []).includes('mirror'));
     if (world.flags.cleared && world.results && !won) win();   // だれかが玄関を開けたら、全員で脱出
     kage.sync(camera, dt);
     hanako.sync(camera, t);
