@@ -133,7 +133,7 @@ export function createOthers(scene, reach) {
       if (s.down) { v.mesh.rotation.set(-Math.PI / 2, 0, Math.atan2(tx, tz)); v.mesh.position.y = 0.08; }
       else { v.mesh.rotation.set(0, Math.atan2(tx, tz), 0); v.mesh.position.y = H / 2; }
       // 名札：遠いほど大きく、遠くからでも見える
-      const sc = Math.max(1, dist * 0.1);
+      const sc = dist < 5 ? Math.max(0.3, dist / 5) : Math.max(1, dist * 0.1);   // 近くでは小さく（ボタンや景色をかくさない）
       v.tag.material.map = s.down ? v.tex.tagDown : v.tex.tag;
       v.tag.scale.set(1.15 * sc, 0.46 * sc, 1);
       v.tag.position.set(0, s.down ? 0.75 : H + 0.28 * sc, 0);

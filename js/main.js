@@ -151,6 +151,7 @@ async function boot(saved) {
     if ((ev.type === 'touch' || ev.type === 'hanako') && bots.has(ev.player)) bots.hurt(ev.player, ev.type === 'hanako' ? TUNE.hanako.hit : 1);
     if (ev.type === 'lit') SND.hiss();
     if (ev.type === 'kill' && ev.by && !isGuest) bump(world, ev.by, 'kills');
+    if (ev.type === 'found') { SND.whisper(0); toast('花子さんと目が合った……。個室から出てくる', 4); }
     if (ev.type === 'lurk') SND.whisper(0);
     if (isHost) net.broadcast({ t: 'ev', ev });
     if (ev.type === 'door') SND.creak();
@@ -612,7 +613,7 @@ async function boot(saved) {
   dev.toggle(IT, '落ちている物を光らせる', () => F.showItems, (v) => { F.showItems = v; });
   dev.action(IT, '持ち物を捨てる', () => { P.inv = []; drawInv(); });
   dev.action(IT, '落ちている物を置きなおす', () => { items.placeAll(); });
-  dev.action(WP, '玄関の前', () => { Object.assign(P, { x: 33, z: 26.5 }); });
+  dev.action(WP, '玄関の前', () => { Object.assign(P, { x: 31.5, z: 26.5 }); });
   for (const r of map.rooms) dev.action(WP, r.name, () => {
     // 部屋の中で、ぶつからない場所を探して移動する
     for (let rad = 0; rad < 5; rad += 0.5) for (let a = 0; a < 6.28; a += 0.5) {
