@@ -1,5 +1,5 @@
 // マルチ専用の、徘徊する花子さん（呪いの日記を使っていないときの姿）。
-// ときどき個室を出て校内を歩き、見つけた人を追う。捕まった人はトイレの手前の個室に閉じ込められ、
+// 女子トイレの個室で一度見つけると、封を抜けて校内を歩きはじめ、見つけた人を追う。捕まった人はトイレの手前の個室に閉じ込められ、
 // ほかの人が扉のノックのミニゲームをすると出られる。閉じ込められた人と、ノック中の人は、怪異に狙われない。
 // 状態は world.lurker（全員で同じ）。動かすのは親（simulate）、見た目を合わせるのは全員（sync）。
 import * as THREE from '../vendor/three.module.js';
@@ -8,7 +8,8 @@ import { drawSeal } from './hanako.js';
 import { shear, segPlane, ANIMS } from './anim.js';
 
 export const LURK = {   // 数字は仮。ここだけ直せばよい
-  first: 90,            // 始まってから、最初に出るまで（秒）
+  find: 2.6,            // 3番目の個室にこれだけ近づくと「見つけた」
+  first: 6,             // 見つけてから、最初に出るまで（秒）
   walk: 45,             // 一度に歩きまわる長さ
   rest: [90, 150],      // 次に出るまで
   roam: 1.4, chase: 2.8, sight: 5, far: 16,
@@ -35,7 +36,7 @@ export function createLurker(scene, level, world) {
   }
   function appear(players, at) {
     const s = at || farSpot(players); const l = state(); if (!s) { l.t = 3; return; }
-    Object.assign(l, { form: 'walk', x: s.x, z: s.z, t: LURK.walk }); goal = null;
+    Object.assign(l, { found: true, form: 'walk', x: s.x, z: s.z, t: LURK.walk }); goal = null;
   }
   const clear = (ax, az, bx, bz) => {
     const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 0.3);
@@ -54,6 +55,11 @@ export function createLurker(scene, level, world) {
       if (l.alone > LURK.alone) { release(); ev.push({ type: 'free' }); }
     }
     if (!active) { if (l.form === 'walk') rest(); return ev; }
+    if (!l.found) {
+      const p = humans.find((q) => !q.down && level.roomAt(q.x, q.z)?.id === 'toilet' && Math.hypot(q.x - seal.x, q.z - seal.z) < LURK.find);
+      if (p) { l.found = true; l.t = LURK.first; ev.push({ type: 'found' }); }
+      return ev;
+    }
     if (l.form === 'wait') { l.t -= dt; if (l.t <= 0) appear(humans); return ev; }
     l.t -= dt;
     let seen = null;

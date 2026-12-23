@@ -299,7 +299,7 @@ export function buildLevel(scene, map, world) {
         break;
       }
       case 'entrance': {
-        for (let k = 0; k < 4; k++) {
+        for (let k = 0; k < Math.min(4, Math.floor((r.w - 1) / 2.6)); k++) {
           const x = x0 + 2 + k * 2.6;
           box(M.darkWood, x, 0.9, z0 + 3.5, 0.45, 1.8, 4);
           for (let s = 0; s < 5; s++) box(M.black, x, 0.2 + s * 0.35, z0 + 3.5, 0.47, 0.02, 3.9);
@@ -309,7 +309,7 @@ export function buildLevel(scene, map, world) {
         break;
       }
       case 'nurse': {
-        for (const bz of [z0 + 1.4, z0 + 4.0]) {
+        for (const bz of [z0 + 1.4, z0 + 4.0, z0 + 6.6, z0 + 9.2]) {
           box(M.metal, x1 - 1.1, 0.25, bz, 1.9, 0.5, 0.9);
           box(M.white, x1 - 1.1, 0.55, bz, 1.9, 0.12, 0.88);
           box(M.white, x1 - 1.85, 0.75, bz, 0.35, 0.12, 0.6);
@@ -370,31 +370,64 @@ export function buildLevel(scene, map, world) {
         const note = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.23), lam({ map: T.toTex(T.noticeCanvas('使用禁止')) }));
         note.position.set(dx - 0.05, 1.48, wall + 0.18); note.rotation.set(0, 0, 0.07); scene.add(note);
         interactables.push({ x: dx, z: wall + 0.3, r: 1.6, label: () => '外への扉を調べる', act: () => ({ sound: 'locked', msg: '板で打ち付けられている。ここからは出られない' }) });
+        // 広いので：北の壁のベッドと衝立、待合の長いす、丸テーブル、車いす、担架、棚
+        for (const bx of [x0 + 9, x0 + 11.6]) {
+          box(M.metal, bx, 0.25, z0 + 1.05, 0.9, 0.5, 1.9); box(M.white, bx, 0.55, z0 + 1.05, 0.88, 0.12, 1.9); box(M.white, bx, 0.68, z0 + 0.35, 0.6, 0.12, 0.35); solid(bx - 0.45, z0, bx + 0.45, z0 + 2.05);
+          box(M.curtain, bx + 1.0, 1.05, z0 + 1.1, 0.03, 1.5, 1.9);
+        }
+        for (const [sx, sz] of [[x0 + 5.5, z0 + 4.2], [x0 + 10, z0 + 4.4]]) {   // 衝立
+          for (let k = 0; k < 3; k++) box(M.curtain, sx + k * 0.62, 0.95, sz + (k % 2) * 0.12, 0.6, 1.5, 0.04);
+          for (let k = 0; k <= 3; k++) box(M.metal, sx - 0.31 + k * 0.62, 0.85, sz + 0.06, 0.04, 1.7, 0.04);
+          solid(sx - 0.33, sz - 0.05, sx + 1.57, sz + 0.2);
+        }
+        for (const bx of [x0 + 5, x0 + 11]) { box(M.darkWood, bx, 0.44, z0 + 7, 2.2, 0.08, 0.45); box(M.darkWood, bx, 0.75, z0 + 7.22, 2.2, 0.4, 0.05); for (const d of [-0.95, 0.95]) box(M.metal, bx + d, 0.22, z0 + 7, 0.06, 0.44, 0.4); solid(bx - 1.1, z0 + 6.75, bx + 1.1, z0 + 7.3); }
+        box(M.deskTop, x0 + 8, 0.7, z0 + 8.8, 1.3, 0.06, 1.3); box(M.metal, x0 + 8, 0.35, z0 + 8.8, 0.12, 0.7, 0.12); box(M.white, x0 + 7.8, 0.75, z0 + 8.6, 0.35, 0.03, 0.25, 0.5); solid(x0 + 7.35, z0 + 8.15, x0 + 8.65, z0 + 9.45);
+        {   // 車いす
+          const wx = x0 + 12, wz = z0 + 9.4;
+          box(M.black, wx, 0.5, wz, 0.5, 0.08, 0.5); box(M.black, wx, 0.82, wz + 0.25, 0.5, 0.6, 0.06);
+          for (const d of [-0.32, 0.32]) { box(M.darkMetal, wx + d, 0.36, wz + 0.08, 0.05, 0.72, 0.72); box(M.metal, wx + d, 0.36, wz + 0.08, 0.07, 0.12, 0.12); }
+          solid(wx - 0.4, wz - 0.3, wx + 0.4, wz + 0.45);
+        }
+        { const tx = x0 + 4.5, tz = z0 + 9.6; box(M.white, tx, 0.62, tz, 1.9, 0.1, 0.65); box(M.red, tx + 0.3, 0.68, tz, 0.5, 0.02, 0.4); for (const d of [-0.85, 0.85]) box(M.metal, tx + d, 0.3, tz, 0.05, 0.6, 0.6); solid(tx - 0.95, tz - 0.33, tx + 0.95, tz + 0.33); }   // 担架
+        box(M.white, x0 + 14, 0.8, z0 + 0.3, 1.6, 1.6, 0.5); solid(x0 + 13.2, z0, x0 + 14.8, z0 + 0.55);
+        for (let k = 0; k < 8; k++) box([M.red, M.cardboard, M.white][k % 3], x0 + 13.45 + (k % 4) * 0.37, 1.72 + (k > 3 ? 0.22 : 0), z0 + 0.3, 0.3, 0.2, 0.34);
         break;
       }
-      case 'science': {
-        for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
-          const x = x0 + 2.5 + i * 4.2, z = z0 + 2.2 + j * 3.4;
-          box(M.white, x, 0.4, z, 2.2, 0.8, 1.2);
-          box(M.black, x, 0.82, z, 2.3, 0.05, 1.3);
-          box(M.metal, x, 0.95, z, 0.05, 0.25, 0.05);
+      case 'science': {   // 理科室：実験台6つと丸いす、標本の棚、戸棚、流し、壁の図
+        board(r, '');
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
+          const x = x0 + 4 + i * 4.6, z = z0 + 2.8 + j * 4;
+          box(M.white, x, 0.4, z, 2.2, 0.8, 1.2); box(M.black, x, 0.82, z, 2.3, 0.05, 1.3);
+          box(M.metal, x, 0.95, z, 0.05, 0.25, 0.05); box(M.darkMetal, x - 0.6, 0.98, z, 0.12, 0.28, 0.12);   // 蛇口とアルコールランプ台
+          box(M.mirror, x + 0.5, 0.98, z - 0.2, 0.1, 0.24, 0.1); box(M.red, x + 0.75, 0.93, z + 0.25, 0.14, 0.16, 0.14);   // フラスコ
           solid(x - 1.15, z - 0.65, x + 1.15, z + 0.65);
+          for (const dx of [-0.6, 0.6]) { box(M.darkWood, x + dx, 0.45, z + 1.05, 0.36, 0.06, 0.36); box(M.metal, x + dx, 0.22, z + 1.05, 0.06, 0.44, 0.06); }
         }
-        box(M.darkWood, x1 - 0.3, 1.0, z0 + 2.5, 0.5, 2.0, 3.5); solid(x1 - 0.55, z0 + 0.75, x1, z0 + 4.25);
+        for (const sx of [x0 + 3, x0 + 7.2, x0 + 11.4]) {   // 北のかべの標本の棚
+          box(M.darkWood, sx, 0.55, z0 + 0.28, 3, 1.1, 0.5); solid(sx - 1.5, z0, sx + 1.5, z0 + 0.55);
+          for (let k = 0; k < 6; k++) { box(M.mirror, sx - 1.2 + k * 0.48, 1.3, z0 + 0.28, 0.26, 0.38, 0.26); box([M.brown, M.cabinet, M.red][k % 3], sx - 1.2 + k * 0.48, 1.25, z0 + 0.3, 0.12, 0.16, 0.12); box(M.darkMetal, sx - 1.2 + k * 0.48, 1.52, z0 + 0.28, 0.28, 0.05, 0.28); }
+        }
+        box(M.darkWood, x1 - 0.3, 1.0, z0 + 3, 0.5, 2.0, 3.5); solid(x1 - 0.55, z0 + 1.25, x1, z0 + 4.75);
+        for (let k = 0; k < 4; k++) box(M.mirror, x1 - 0.57, 1.35, z0 + 1.7 + k * 0.85, 0.03, 0.9, 0.7);
+        for (const [pz, m] of [[z0 + 6, M.white], [z0 + 7.5, M.cardboard]]) box(m, x1 - 0.04, 1.6, pz, 0.04, 1.1, 0.85);   // 掛け図
+        box(M.metal, x0 + 0.35, 0.8, z0 + 8.2, 0.6, 0.12, 2); box(M.white, x0 + 0.3, 0.4, z0 + 8.2, 0.5, 0.8, 1.9); solid(x0, z0 + 7.2, x0 + 0.65, z0 + 9.2);   // 流し
         break;
       }
       case 'toilet': {
         // 東のかべぎわに個室が3つ（入口から少しはなして）。手前の2つは扉が閉まっていて、3つめ（花子さんの個室）は扉が少し開いている
         const sx0 = x1 - 1.9, zc = (k) => z0 + 3.0 + k * 1.3;
         for (let k = 0; k <= 3; k++) { const zb = z0 + 2.35 + k * 1.3; box(M.partition, x1 - 0.95, 0.95, zb, 1.9, 1.8, 0.04); solid(sx0, zb - 0.03, x1, zb + 0.03); }
-        for (let k = 0; k < 3; k++) {
+        for (let k = 0; k < (r.boys ? 2 : 3); k++) {
           box(M.white, x1 - 0.5, 0.25, zc(k), 0.5, 0.4, 0.4);     // 便器
           box(M.white, x1 - 0.2, 0.6, zc(k), 0.2, 0.5, 0.36);     // タンク
           if (k < 2) { box(M.partition, sx0, 0.9, zc(k), 0.04, 1.6, 1.0); solid(sx0 - 0.05, zc(k) - 0.5, sx0 + 0.05, zc(k) + 0.5); }
         }
         const hz = zc(2) - 0.5, ry = -1.2;   // 3つめの扉：かどを軸に、少し開いて止まっている
-        box(M.partition, sx0 + 0.5 * Math.sin(ry), 0.9, hz + 0.5 * Math.cos(ry), 0.04, 1.6, 1.0, ry);
-        solid(sx0 - 0.5, hz - 0.03, sx0 + 0.05, hz + 0.4);
+        if (!r.boys) { box(M.partition, sx0 + 0.5 * Math.sin(ry), 0.9, hz + 0.5 * Math.cos(ry), 0.04, 1.6, 1.0, ry); solid(sx0 - (r.w < 5 ? 0.12 : 0.5), hz - 0.03, sx0 + 0.05, hz + 0.4); }
+        else for (let k = 0; k < 3; k++) {   // 男子：3つめの個室のかわりと、南に小便器
+          const uz = z0 + 7.1 + k * 0.85;
+          box(M.white, x1 - 0.14, 0.7, uz, 0.28, 0.8, 0.4); box(M.white, x1 - 0.3, 0.38, uz, 0.3, 0.16, 0.4); solid(x1 - 0.45, uz - 0.22, x1, uz + 0.22);
+        }
         if (r.id === 'toilet') landmarks.hanako = { x: x1 - 1.0, z: zc(2) };
         noItem.push({ x0: sx0 - 0.4, z0: z0 + 2.2, x1, z1: z0 + 2.35 + 3 * 1.3 + 0.1 });
         // 洗面台と鏡（西のかべ）
@@ -443,12 +476,15 @@ export function buildLevel(scene, map, world) {
           }
           solid(x - 0.22, z - 0.22, x + 0.22, z + 0.22);
         }
-        // 背の高い楽器棚：肖像画の目から、かくれられる
-        for (const [ax, az, len] of [[x0 + 3.2, z0 + 5.6, 2.6], [x0 + 8.4, z0 + 5.6, 2.6], [x0 + 13, z0 + 5.6, 1.8], [x0 + 5.8, z0 + 9.2, 2.6], [x0 + 11.2, z0 + 9.2, 2.6]]) {
-          box(M.darkWood, ax, 1.1, az, len, 2.2, 0.6);
-          for (let k = 0; k < 3; k++) box(M.metal, ax - len / 2 + 0.4 + k * (len - 0.8) / 2, 1.2, az + 0.32, 0.12, 0.7 + k * 0.2, 0.03);
-          solid(ax - len / 2, az - 0.3, ax + len / 2, az + 0.3);
-          landmarks.cover.push({ x0: ax - len / 2, z0: az - 0.3, x1: ax + len / 2, z1: az + 0.3 });
+        // かくれ場所：グランドピアノのかげと、大太鼓のかげ
+        landmarks.cover.push({ x0: px - 1.1, z0: pz - 0.95, x1: px + 0.75, z1: pz + 0.95 });
+        for (const [ax, az] of [[x0 + 5, z0 + 5.6], [x0 + 12.5, z0 + 5.6], [x0 + 8.5, z0 + 9.4]]) {
+          const rim = new THREE.CylinderGeometry(0.95, 0.95, 0.7, 14); rim.rotateX(Math.PI / 2);
+          const drum = new THREE.Mesh(rim, M.red); drum.position.set(ax, 1.15, az); scene.add(drum);
+          for (const dz of [-0.36, 0.36]) { const skin = new THREE.Mesh(new THREE.CircleGeometry(0.85, 14), M.white); skin.position.set(ax, 1.15, az + dz); if (dz < 0) skin.rotation.y = Math.PI; scene.add(skin); }
+          for (const dx of [-0.85, 0.85]) box(M.darkWood, ax + dx, 0.7, az, 0.1, 1.4, 0.8);
+          solid(ax - 0.95, az - 0.4, ax + 0.95, az + 0.4);
+          landmarks.cover.push({ x0: ax - 0.95, z0: az - 0.4, x1: ax + 0.95, z1: az + 0.4 });
         }
         landmarks.portrait = { x: x0 + 8, z: z0 + 0.04 };
         for (let k = 0; k < 5; k++) {            // うしろの壁の肖像画
@@ -531,6 +567,8 @@ export function buildLevel(scene, map, world) {
           solid(x - 1.35, z - 0.65, x + 1.35, z + 0.65);
         }
         box(M.white, x1 - 0.45, 0.95, z1 - 2, 0.8, 1.9, 1.1); box(M.metal, x1 - 0.87, 1.1, z1 - 1.7, 0.03, 0.5, 0.05); solid(x1 - 0.85, z1 - 2.55, x1, z1 - 1.45);
+        for (let k = 0; k < 4; k++) { const sx = x0 + 1.5 + k * 3.4; box(M.darkWood, sx, 0.5, z1 - 0.3, 2.6, 1.0, 0.55); for (let j = 0; j < 4; j++) box(j % 2 ? M.metal : M.darkMetal, sx - 0.9 + j * 0.6, 1.14, z1 - 0.3, 0.36, 0.28, 0.36); solid(sx - 1.3, z1 - 0.58, sx + 1.3, z1); }
+        for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) for (const d of [-0.7, 0.7]) { const x = x0 + 3.5 + i * 6 + d, z = z0 + 4.1 + j * 4; box(M.brown, x, 0.45, z, 0.36, 0.06, 0.36); box(M.metal, x, 0.22, z, 0.06, 0.44, 0.06); }
         break;
       }
       case 'lunch': {   // 給食室：大きな鍋と配ぜんワゴン
@@ -540,6 +578,18 @@ export function buildLevel(scene, map, world) {
           for (const [dx, dz] of [[-0.6, -0.3], [0.6, -0.3], [-0.6, 0.3], [0.6, 0.3]]) box(M.darkMetal, wx + dx, 0.62, wz + dz, 0.05, 1.24, 0.05);
           box(M.white, wx - 0.25, 0.9, wz, 0.45, 0.25, 0.45); solid(wx - 0.68, wz - 0.38, wx + 0.68, wz + 0.38);
         }
+        // 調理台（西の壁）と流し、まんなかの配ぜん台と食缶、食器のかご、牛乳ケース
+        box(M.metal, x0 + 0.45, 0.45, z0 + 5, 0.8, 0.9, 6); solid(x0, z0 + 2, x0 + 0.9, z0 + 8);
+        for (const d of [-2, 0]) box(M.darkMetal, x0 + 0.45, 0.91, z0 + 5 + d, 0.55, 0.02, 1.1);
+        box(M.brown, x0 + 0.45, 0.93, z0 + 7, 0.5, 0.04, 0.8); box(M.metal, x0 + 0.45, 1.1, z0 + 3, 0.5, 0.36, 0.5);
+        for (const tx of [x0 + 4.5, x0 + 9.5]) {
+          box(M.metal, tx, 0.8, z0 + 6.4, 2.6, 0.08, 1.0); for (const [dx, dz] of [[-1.2, -0.4], [1.2, -0.4], [-1.2, 0.4], [1.2, 0.4]]) box(M.darkMetal, tx + dx, 0.4, z0 + 6.4 + dz, 0.07, 0.8, 0.07);
+          for (let k = 0; k < 3; k++) { box(M.metal, tx - 0.8 + k * 0.8, 1.04, z0 + 6.4, 0.55, 0.4, 0.55); box(M.darkMetal, tx - 0.8 + k * 0.8, 1.27, z0 + 6.4, 0.6, 0.05, 0.6); }
+          solid(tx - 1.3, z0 + 5.9, tx + 1.3, z0 + 6.9);
+        }
+        box(M.darkMetal, x1 - 0.4, 1.0, z0 + 5, 0.7, 2.0, 3.2); solid(x1 - 0.75, z0 + 3.4, x1, z0 + 6.6);
+        for (let k = 0; k < 5; k++) for (let j = 0; j < 4; j++) box(M.white, x1 - 0.77, 0.35 + k * 0.38, z0 + 3.8 + j * 0.8, 0.05, 0.28, 0.6);
+        for (let k = 0; k < 6; k++) box(k % 2 ? M.partition : M.red, x1 - 0.6 - (k % 2) * 0.55, 0.17 + Math.floor(k / 2) * 0.32, z0 + 1.3, 0.5, 0.3, 0.5); solid(x1 - 1.45, z0 + 1.0, x1 - 0.3, z0 + 1.6);
         break;
       }
       case 'gym': {   // 体育館（別棟）：舞台（西）、バスケットゴール、とび箱とマットの山（かくれ場所になる）、ボール

@@ -45,8 +45,8 @@ body.title #dv,body.title #devinfo,body.title .fb{display:none!important}
 #dev button:hover{background:#263044}
 #dev button.on{background:#2d4a2f;border-color:#8f8}
 #dev button small{display:block;font-size:11px;color:#9aa3b2;margin-top:2px}
-.fb{position:fixed;right:24px;width:56px;height:56px;border-radius:50%;border:1px solid #fff6;background:#0008;color:#fff;font-size:22px;display:none;align-items:center;justify-content:center;z-index:5}
-#dUp{bottom:270px}#dDn{bottom:206px}
+.fb{position:fixed;right:150px;width:56px;height:56px;border-radius:50%;border:1px solid #fff6;background:#0008;color:#fff;font-size:22px;display:none;align-items:center;justify-content:center;z-index:5}
+#dUp{bottom:104px}#dDn{bottom:40px}
 body.touch.flying .fb{display:flex}
 #devinfo{position:fixed;left:10px;bottom:8px;font:12px ui-monospace,monospace;color:#9fe;text-shadow:0 1px 2px #000;display:none;pointer-events:none}
 body.devopen #prompt,body.devopen #cross{display:none}
