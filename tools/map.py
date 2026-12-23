@@ -15,6 +15,7 @@ INFO = {
   'science': ('実験台4つ、戸棚', '人体模型（目を離すと近づく）'),
   'toilet': ('個室3つ、洗面台と鏡', '花子さん（3番目の個室）'),
   'storage': ('段ボール。鍵つきの部屋', '安全（怪異は入れない）'),
+  'gym': ('舞台、バスケットゴール、とび箱とマットの山、ボール', ''),
   'library': ('本棚の迷路、落ちた本、ロッカー', ''),
   'music': ('グランドピアノ、いすと譜面台、楽器棚5つ、肖像画', 'ピアノ／動く肖像画（交代で）'),
   'broadcast': ('放送卓（西と東の廊下に放送）、レコード棚、機材ラック', ''),
@@ -59,6 +60,9 @@ def floor(path, title):
         for i, m in enumerate(ms):
             mx = cx + (i - (len(ms) - 1) / 2) * 20
             out.append(f'<circle cx="{mx}" cy="{cy+17}" r="8" fill="{"#e8c04a" if m == "鍵" else "#8fd17a"}"/><text x="{mx}" y="{cy+17}" class="m">{m}</text>')
+    if W > 60:
+        mid = 49 * S
+        out.append(f'<text x="{24*S}" y="{15.5*S}" class="n">西館</text><text x="{73*S}" y="{15.5*S}" class="n">東館</text><text x="{mid}" y="{15.5*S}" class="n">{"渡り廊下" if title == "2階" else "中庭（通れない）"}</text>')
     if 'P' in ''.join(rows):
         y = next(i for i, r in enumerate(rows) if 'P' in r); x = rows[y].index('P')
         out.append(f'<circle cx="{(x+.5)*S}" cy="{(y+.5)*S}" r="7" fill="#fff"/><text x="{(x+.5)*S}" y="{(y+.5)*S+19}" class="n">スタート</text>')
@@ -67,6 +71,7 @@ def floor(path, title):
     for r in d['rooms']:
         if r['type'] == 'stairs': continue
         things, kaii = INFO.get(r['type'], ('', ''))
+        if r['id'] == 'toilet2': kaii = ''
         kaii = '　'.join(x for x in (kaii, NOTE.get(r['id'], '')) if x)
         found = '、'.join(dict.fromkeys(n for _, n in marks.get(r['id'], [])))
         table.append(f'<tr><td>{E(r["name"])}</td><td>{E(things)}</td><td>{E(kaii) or "—"}</td><td>{E(found) or "—"}</td></tr>')
@@ -92,7 +97,7 @@ table{{border-collapse:collapse;width:100%;min-width:640px}} th,td{{border:1px s
 <h2>校内を動く怪異</h2>
 <ul><li>影法師：1階と2階のどこでも。扉は開けられない。</li><li>二宮金次郎像：1階の廊下を歩く。止まっていれば通り過ぎる。</li><li>花子さん（呪いの日記）：日記を使うと校内を追ってくる。</li><li>徘徊する花子さん：2人以上のマルチだけ。捕まるとトイレに閉じ込められる。</li></ul>
 <h2>鍵と出口の順番</h2>
-<p>校長室の鍵（2階）→ 校長室で玄関の鍵 → 昇降口から脱出。倉庫の鍵は1階で、倉庫には電池がある。</p>
+<p>渡り廊下で東館へ行き、2階で校長室の鍵を見つける → 西館の校長室で玄関の鍵 → 昇降口から脱出。倉庫の鍵は1階で、倉庫には電池がある。</p>
 </main></body></html>
 '''
 (root / 'docs/map').mkdir(parents=True, exist_ok=True)
