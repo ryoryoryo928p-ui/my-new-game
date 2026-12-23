@@ -12,7 +12,7 @@ export const TUNE = {
   wardSec: 300,
   rosaryCool: 60,
   broadcast: { hold: 1.5, sec: 20, cool: 45 },   // 放送室：押し続ける秒数、怪異を引きつける秒数、次に流せるまで
-  kageCount: 5,          // 影法師の数（1階と2階をあわせて）
+  kageCount: 8,          // 影法師の数（1階と2階をあわせて）
   curseRepel: 9,         // 呪いの日記を持つ人から、雑魚がよける距離
   hanako: { first: 6, far: 20, roam: 1.3, chase: 3.0, sight: 6, lose: 5, hit: 2, gone: 25, retarget: [40, 70] },
 };

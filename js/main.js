@@ -555,7 +555,7 @@ async function boot(saved) {
   dev.toggle(K, '怪異', () => F.monsters, (v) => { F.monsters = v; }, 'OFF にすると、すべて消える');
   dev.cycle(K, 'ボットの仲間', ['0', '1', '2', '3'], () => String(bots.want), (v) => { bots.want = +v; }, '人とあわせて4人まで');
   dev.action(K, '影法師を目の前に出す', () => { F.monsters = true; if (!kage.spawnInFront(camera)) toast('ここには出せない', 1); });
-  dev.cycle(K, '影法師の数', ['0', '1', '3', '5', '8'], () => String(kage.opt.count), (v) => kage.setCount(+v));
+  dev.cycle(K, '影法師の数', ['0', '1', '3', '5', '8', '12'], () => String(kage.opt.count), (v) => kage.setCount(+v));
   dev.toggle(K, '影法師を止める', () => kage.opt.frozen, (v) => { kage.opt.frozen = v; });
   dev.action(K, '影法師をぜんぶ消す', () => kage.clear());
   const setSeven = (name, v) => { world.seven = (world.seven || []).filter((n) => n !== name).concat(v ? [name] : []); };   // 開発者モードで出し入れ
@@ -612,7 +612,7 @@ async function boot(saved) {
   dev.toggle(IT, '落ちている物を光らせる', () => F.showItems, (v) => { F.showItems = v; });
   dev.action(IT, '持ち物を捨てる', () => { P.inv = []; drawInv(); });
   dev.action(IT, '落ちている物を置きなおす', () => { items.placeAll(); });
-  dev.action(WP, '玄関の前', () => { Object.assign(P, { x: 25.5, z: 20.6 }); });
+  dev.action(WP, '玄関の前', () => { Object.assign(P, { x: 33, z: 26.5 }); });
   for (const r of map.rooms) dev.action(WP, r.name, () => {
     // 部屋の中で、ぶつからない場所を探して移動する
     for (let rad = 0; rad < 5; rad += 0.5) for (let a = 0; a < 6.28; a += 0.5) {

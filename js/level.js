@@ -356,20 +356,20 @@ export function buildLevel(scene, map, world) {
         // 視力検査表（西のかべ）
         const chart = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 1.1), lam({ map: T.toTex(T.eyeChartCanvas()) }));
         chart.position.set(x0 + 0.02, 1.55, z0 + 1.9); chart.rotation.y = Math.PI / 2; scene.add(chart);
-        // 外へ出る扉（南のかべ）：板で打ち付けられていて、使えない
-        const dx = x0 + 4, wall = z1;
-        box(M.darkWood, dx, 1.12, wall - 0.03, 1.5, 2.24, 0.06);                        // 枠
-        box(M.brown, dx, 1.07, wall - 0.07, 1.28, 2.12, 0.04);                          // 戸
-        box(M.black, dx, 1.6, wall - 0.095, 0.5, 0.5, 0.012);                           // 小窓（外は真っ暗）
-        box(M.metal, dx + 0.48, 1.0, wall - 0.11, 0.07, 0.07, 0.05);
+        // 外へ出る扉（北のかべ）：板で打ち付けられていて、使えない
+        const dx = x0 + 4, wall = z0;
+        box(M.darkWood, dx, 1.12, wall + 0.03, 1.5, 2.24, 0.06);                        // 枠
+        box(M.brown, dx, 1.07, wall + 0.07, 1.28, 2.12, 0.04);                          // 戸
+        box(M.black, dx, 1.6, wall + 0.095, 0.5, 0.5, 0.012);                           // 小窓（外は真っ暗）
+        box(M.metal, dx + 0.48, 1.0, wall + 0.11, 0.07, 0.07, 0.05);
         for (const [y, tilt, w] of [[1.72, 0.16, 1.85], [1.25, -0.3, 1.8], [0.72, 0.1, 1.9], [0.35, -0.08, 1.7]]) {
           const plank = new THREE.Mesh(new THREE.BoxGeometry(w, 0.17, 0.05), M.deskTop);
-          plank.position.set(dx, y, wall - 0.14); plank.rotation.z = tilt; scene.add(plank);
-          for (const s of [-1, 1]) box(M.darkMetal, dx + s * (w / 2 - 0.12) * Math.cos(tilt), y + s * (w / 2 - 0.12) * Math.sin(tilt), wall - 0.175, 0.04, 0.04, 0.02);   // くぎ
+          plank.position.set(dx, y, wall + 0.14); plank.rotation.z = tilt; scene.add(plank);
+          for (const s of [-1, 1]) box(M.darkMetal, dx + s * (w / 2 - 0.12) * Math.cos(tilt), y + s * (w / 2 - 0.12) * Math.sin(tilt), wall + 0.175, 0.04, 0.04, 0.02);   // くぎ
         }
         const note = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.23), lam({ map: T.toTex(T.noticeCanvas('使用禁止')) }));
-        note.position.set(dx - 0.05, 1.48, wall - 0.18); note.rotation.set(0, Math.PI, 0.07); scene.add(note);
-        interactables.push({ x: dx, z: wall - 0.3, r: 1.6, label: () => '外への扉を調べる', act: () => ({ sound: 'locked', msg: '板で打ち付けられている。ここからは出られない' }) });
+        note.position.set(dx - 0.05, 1.48, wall + 0.18); note.rotation.set(0, 0, 0.07); scene.add(note);
+        interactables.push({ x: dx, z: wall + 0.3, r: 1.6, label: () => '外への扉を調べる', act: () => ({ sound: 'locked', msg: '板で打ち付けられている。ここからは出られない' }) });
         break;
       }
       case 'science': {
@@ -395,7 +395,7 @@ export function buildLevel(scene, map, world) {
         const hz = zc(2) - 0.5, ry = -1.2;   // 3つめの扉：かどを軸に、少し開いて止まっている
         box(M.partition, sx0 + 0.5 * Math.sin(ry), 0.9, hz + 0.5 * Math.cos(ry), 0.04, 1.6, 1.0, ry);
         solid(sx0 - 0.5, hz - 0.03, sx0 + 0.05, hz + 0.4);
-        landmarks.hanako = { x: x1 - 1.0, z: zc(2) };
+        if (r.id === 'toilet') landmarks.hanako = { x: x1 - 1.0, z: zc(2) };
         noItem.push({ x0: sx0 - 0.4, z0: z0 + 2.2, x1, z1: z0 + 2.35 + 3 * 1.3 + 0.1 });
         // 洗面台と鏡（西のかべ）
         for (let k = 0; k < 3; k++) {
@@ -521,6 +521,20 @@ export function buildLevel(scene, map, world) {
           box(M.plaster, sx, 1.07, sz, 0.42, 0.22, 0.3); box(M.plaster, sx, 1.22, sz, 0.14, 0.1, 0.14);
           statue(sx, 1.42, sz, sx > x1 - 1 ? -Math.PI / 2 : 0);
         }
+        break;
+      }
+      case 'gym': {   // 体育館：舞台、バスケットゴール、とび箱とマットの山（かくれ場所になる）、ボール
+        box(M.darkWood, x1 - 1.6, 0.4, cz, 3, 0.8, r.h - 2); box(M.red, x1 - 0.2, 1.9, cz, 0.2, 2.2, r.h - 2); solid(x1 - 3.1, z0 + 1, x1, z1 - 1);   // 舞台と幕
+        for (const [hx, s] of [[x0 + 0.5, 1], [x1 - 3.4, -1]]) {
+          box(M.white, hx, 2.3, cz, 0.08, 0.7, 1.1); box(M.red, hx + s * 0.25, 2.05, cz, 0.4, 0.04, 0.4); box(M.darkMetal, hx - s * 0.2, 2.3, cz, 0.35, 0.08, 0.08);
+        }
+        for (const [bx, bz] of [[x0 + 7, z0 + 2.6], [x0 + 13, z0 + 7.2], [x0 + 19, z0 + 3]]) {   // とび箱
+          for (let k = 0; k < 5; k++) box(k === 4 ? M.white : M.brown, bx, 0.16 + k * 0.3, bz, 1.8 - k * 0.12, 0.28, 0.9 - k * 0.05);
+          solid(bx - 0.9, bz - 0.45, bx + 0.9, bz + 0.45);
+        }
+        for (const [mx, mz] of [[x0 + 3, z0 + 8.6], [x0 + 22, z0 + 7.6]]) { for (let k = 0; k < 6; k++) box(k % 2 ? M.white : M.partition, mx + (R() - 0.5) * 0.15, 0.09 + k * 0.16, mz, 2.4, 0.15, 1.2); solid(mx - 1.25, mz - 0.65, mx + 1.25, mz + 0.65); }
+        for (let k = 0; k < 9; k++) box(M.cardboard, x0 + 2 + R() * 22, 0.14, z0 + 1 + R() * 8, 0.26, 0.26, 0.26, R() * 3);   // 転がったボール
+        for (let k = 0; k <= 2; k++) box(M.white, x0 + 3 + k * 10, 0.006, cz, 0.08, 0.008, r.h - 1.5);   // コートの線
         break;
       }
       case 'storage': {

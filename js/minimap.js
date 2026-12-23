@@ -1,7 +1,7 @@
 // 左上の地図。歩いて見たところだけが少しずつ描かれていく。
 // 小さい地図と、大きい地図（部屋の名前つき）を切りかえられる。仲間は色つきの三角で、いつも出る。
 export function createMinimap(level, cv) {
-  const SMALL = 3, BIG = 10, W = level.W, H = level.H;
+  const SMALL = 2, BIG = 10, W = level.W, H = level.H;
   let fl = 0, F = level.floors[0];   // いま描いている階（自分のいる階だけを出す）
   let S = SMALL, big = false;
   const g = cv.getContext('2d');
