@@ -18,8 +18,8 @@ export const LURK = {   // 数字は仮。ここだけ直せばよい
 
 export function createLurker(scene, level, world) {
   const seal = level.landmarks.hanako || { x: 57, z: 19.6 };
-  const stall = { x: seal.x, z: seal.z - 2.6 };          // 手前の個室の中
-  const door = { x: seal.x - 1.7, z: seal.z - 2.6 };     // その扉の前
+  const stall = { get x() { return seal.x; }, get z() { return seal.z - 2.6; } };          // 手前の個室の中
+  const door = { get x() { return seal.x - 1.7; }, get z() { return seal.z - 2.6; } };     // その扉の前
   const pather = createPather(level), WAY = { doors: true, stairs: true };
   const state = () => (world.lurker ||= { form: 'wait', t: LURK.first, x: seal.x, z: seal.z, trapped: [], alone: 0 });
   const rest = () => Object.assign(state(), { form: 'wait', t: LURK.rest[0] + Math.random() * (LURK.rest[1] - LURK.rest[0]) });
@@ -56,7 +56,7 @@ export function createLurker(scene, level, world) {
     }
     if (!active) { if (l.form === 'walk') rest(); return ev; }
     if (!l.found) {
-      const p = humans.find((q) => !q.down && level.roomAt(q.x, q.z)?.id === 'toilet' && Math.hypot(q.x - seal.x, q.z - seal.z) < LURK.find);
+      const p = humans.find((q) => !q.down && level.roomAt(q.x, q.z)?.id === (world.hanakoRoom || 'toilet') && Math.hypot(q.x - seal.x, q.z - seal.z) < LURK.find);
       if (p) { l.found = true; l.t = LURK.first; ev.push({ type: 'found' }); }
       return ev;
     }

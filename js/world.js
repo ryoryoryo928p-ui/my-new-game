@@ -14,6 +14,7 @@ export function createWorld() {
     doll: null,     // 人体模型 { x, z, awake, moving, rest, lost }
     lurker: null,   // 徘徊する花子さん（マルチ専用）{ form, t, x, z, trapped:[id] }
     hanako: null,   // 花子さん { form:'sealed'|'roam', x, z, ... }
+    hanakoRoom: null,   // この回に花子さんが出る女子トイレ（'toilet'=1階, 'toilet2'=2階）
     seven: null,    // この回に出る七不思議（数は js/wonders.js の sevenCount）
     time: 0,        // 親が進める、世界の時計（秒）
     hides: [],      // 隠れ場所 { id, occupant }（だれが入っているか）
@@ -32,6 +33,7 @@ export function applyWorld(w, data) {
   for (const k of ['enemies', 'items', 'respawn', 'boxes', 'wards']) if (Array.isArray(data[k])) w[k] = data[k];
   if (data.flags) Object.assign(w.flags, data.flags);
   if ('hanako' in data) w.hanako = data.hanako;
+  if (data.hanakoRoom) w.hanakoRoom = data.hanakoRoom;
   if (Array.isArray(data.seven)) w.seven = data.seven;
   for (const k of ['piano', 'kinjiro', 'doll', 'lurker']) if (k in data) w[k] = data[k];
   for (const k of ['roles', 'missions', 'stats', 'results', 'betrayal', 'traitor', 'vote', 'log']) if (data[k] !== undefined) w[k] = data[k];

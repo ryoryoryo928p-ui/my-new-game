@@ -78,7 +78,7 @@ export function buildLevel(scene, map, world) {
   }
   const noItem = [];   // 鍵・電池・箱を置かない場所（中に入れない個室など）
   const statues = [];   // 図工室の石こう像の頭
-  const landmarks = { cover: [] };   // 目印の場所（花子さんの個室など）
+  const landmarks = { cover: [], hanakoSpots: {}, hanako: { x: 57, z: 19.6 } };   // 目印の場所（花子さんの個室など）
   const aabbs = [];   // 家具の当たり判定（床から見た四角）
   function solid(x0, z0, x1, z1) { aabbs.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1) }); }
 
@@ -428,7 +428,7 @@ export function buildLevel(scene, map, world) {
           const uz = z0 + 7.1 + k * 0.85;
           box(M.white, x1 - 0.14, 0.7, uz, 0.28, 0.8, 0.4); box(M.white, x1 - 0.3, 0.38, uz, 0.3, 0.16, 0.4); solid(x1 - 0.45, uz - 0.22, x1, uz + 0.22);
         }
-        if (r.id === 'toilet') landmarks.hanako = { x: x1 - 1.0, z: zc(2) };
+        if (!r.boys) { landmarks.hanakoSpots[r.id] = { x: x1 - 1.0, z: zc(2) }; if (r.id === 'toilet') Object.assign(landmarks.hanako, landmarks.hanakoSpots[r.id]); }
         noItem.push({ x0: sx0 - 0.4, z0: z0 + 2.2, x1, z1: z0 + 2.35 + 3 * 1.3 + 0.1 });
         // 洗面台と鏡（西のかべ）
         for (let k = 0; k < 3; k++) {
@@ -790,5 +790,7 @@ export function buildLevel(scene, map, world) {
     const g = world.doors.filter((d) => d.glass);
     return g.length ? { x: g.reduce((a, d) => a + d.x + 0.5, 0) / g.length, y: g.reduce((a, d) => a + d.y + 0.5, 0) / g.length } : { x: start.x, y: start.z };
   }
-  return { W, H, at, roomAt, blocked, enemyBlocked, doorAtCell, aabbs, interactables, hides, doors, lamps, start, update, map, landmarks, stairs, speakers, floors, floorOf, noItem, exit: exitPos() };
+  // 花子さんが出る女子トイレ（この回のぶん）。landmarks.hanako の中身を入れかえる
+  function useHanako(id) { const s = landmarks.hanakoSpots[id]; if (s) Object.assign(landmarks.hanako, s); }
+  return { W, H, at, roomAt, blocked, enemyBlocked, doorAtCell, aabbs, interactables, hides, doors, lamps, start, update, map, landmarks, stairs, speakers, floors, floorOf, noItem, useHanako, exit: exitPos() };
 }
