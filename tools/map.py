@@ -15,7 +15,9 @@ INFO = {
   'science': ('実験台4つ、戸棚', '人体模型（目を離すと近づく）'),
   'toilet': ('個室3つ、洗面台と鏡', '花子さん（3番目の個室）'),
   'storage': ('段ボール。鍵つきの部屋', '安全（怪異は入れない）'),
-  'gym': ('舞台、バスケットゴール、とび箱とマットの山、ボール', ''),
+  'cooking': ('調理台4つ、冷蔵庫', ''),
+  'lunch': ('大鍋、配ぜんワゴン', ''),
+  'gym': ('別棟。渡り廊下でつながる。舞台、バスケットゴール、とび箱とマットの山、ボール', ''),
   'library': ('本棚の迷路、落ちた本、ロッカー', ''),
   'music': ('グランドピアノ、いすと譜面台、楽器棚5つ、肖像画', 'ピアノ／動く肖像画（交代で）'),
   'broadcast': ('放送卓（西と東の廊下に放送）、レコード棚、機材ラック', ''),
@@ -63,6 +65,7 @@ def floor(path, title):
     if W > 60:
         mid = 49 * S
         out.append(f'<text x="{24*S}" y="{15.5*S}" class="n">西館</text><text x="{73*S}" y="{15.5*S}" class="n">東館</text><text x="{mid}" y="{15.5*S}" class="n">{"渡り廊下" if title == "2階" else "中庭（通れない）"}</text>')
+        if title == '1階': out.append(f'<text x="{93.5*S}" y="{30*S}" class="n">渡り廊下</text>')
     if 'P' in ''.join(rows):
         y = next(i for i, r in enumerate(rows) if 'P' in r); x = rows[y].index('P')
         out.append(f'<circle cx="{(x+.5)*S}" cy="{(y+.5)*S}" r="7" fill="#fff"/><text x="{(x+.5)*S}" y="{(y+.5)*S+19}" class="n">スタート</text>')
