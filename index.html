@@ -6,8 +6,8 @@
 <title>迷い人（試作）</title>
 <meta name="claude:search" content="夜の廃校の1階を一人称で歩き回るローポリ3Dホラーの試作。暗がりから近づく影法師に懐中電灯を当てて消し、鍵と電池を拾って玄関から脱出する。ロッカーに隠れてやり過ごすこともできる。PCはキーボードとマウス、スマホは指で操作する。懐中電灯で暗い教室や廊下、保健室や理科室を照らし、引き戸を開けて探索する。ドット絵の小物と、歩いた所だけ描かれる地図つき。">
 <!-- stamp:start（tools/stamp.py が書きかえる） -->
-<link rel="stylesheet" href="style.css?v=1223-1507">
-<script type="importmap">{"imports": {"./js/anim.js": "./js/anim.js?v=1223-1507", "./js/bots.js": "./js/bots.js?v=1223-1507", "./js/boxes.js": "./js/boxes.js?v=1223-1507", "./js/dev.js": "./js/dev.js?v=1223-1507", "./js/floors.js": "./js/floors.js?v=1223-1507", "./js/hanako.js": "./js/hanako.js?v=1223-1507", "./js/hands.js": "./js/hands.js?v=1223-1507", "./js/items.js": "./js/items.js?v=1223-1507", "./js/kagebo.js": "./js/kagebo.js?v=1223-1507", "./js/keys.js": "./js/keys.js?v=1223-1507", "./js/knock.js": "./js/knock.js?v=1223-1507", "./js/level.js": "./js/level.js?v=1223-1507", "./js/life.js": "./js/life.js?v=1223-1507", "./js/lurker.js": "./js/lurker.js?v=1223-1507", "./js/main.js": "./js/main.js?v=1223-1507", "./js/minimap.js": "./js/minimap.js?v=1223-1507", "./js/mirror.js": "./js/mirror.js?v=1223-1507", "./js/missions.js": "./js/missions.js?v=1223-1507", "./js/name.js": "./js/name.js?v=1223-1507", "./js/net.js": "./js/net.js?v=1223-1507", "./js/others.js": "./js/others.js?v=1223-1507", "./js/path.js": "./js/path.js?v=1223-1507", "./js/player.js": "./js/player.js?v=1223-1507", "./js/settings.js": "./js/settings.js?v=1223-1507", "./js/skin.js": "./js/skin.js?v=1223-1507", "./js/sound.js": "./js/sound.js?v=1223-1507", "./js/sprites.js": "./js/sprites.js?v=1223-1507", "./js/stages.js": "./js/stages.js?v=1223-1507", "./js/tex.js": "./js/tex.js?v=1223-1507", "./js/title.js": "./js/title.js?v=1223-1507", "./js/tools.js": "./js/tools.js?v=1223-1507", "./js/wonders.js": "./js/wonders.js?v=1223-1507", "./js/world.js": "./js/world.js?v=1223-1507", "./vendor/three.core.js": "./vendor/three.core.js?v=1223-1507", "./vendor/three.module.js": "./vendor/three.module.js?v=1223-1507"}}</script>
+<link rel="stylesheet" href="style.css?v=1228-0421">
+<script type="importmap">{"imports": {"./js/anim.js": "./js/anim.js?v=1228-0421", "./js/bots.js": "./js/bots.js?v=1228-0421", "./js/boxes.js": "./js/boxes.js?v=1228-0421", "./js/dev.js": "./js/dev.js?v=1228-0421", "./js/floors.js": "./js/floors.js?v=1228-0421", "./js/hanako.js": "./js/hanako.js?v=1228-0421", "./js/hands.js": "./js/hands.js?v=1228-0421", "./js/items.js": "./js/items.js?v=1228-0421", "./js/kagebo.js": "./js/kagebo.js?v=1228-0421", "./js/keys.js": "./js/keys.js?v=1228-0421", "./js/knock.js": "./js/knock.js?v=1228-0421", "./js/level.js": "./js/level.js?v=1228-0421", "./js/life.js": "./js/life.js?v=1228-0421", "./js/lurker.js": "./js/lurker.js?v=1228-0421", "./js/main.js": "./js/main.js?v=1228-0421", "./js/minimap.js": "./js/minimap.js?v=1228-0421", "./js/mirror.js": "./js/mirror.js?v=1228-0421", "./js/missions.js": "./js/missions.js?v=1228-0421", "./js/name.js": "./js/name.js?v=1228-0421", "./js/net.js": "./js/net.js?v=1228-0421", "./js/others.js": "./js/others.js?v=1228-0421", "./js/path.js": "./js/path.js?v=1228-0421", "./js/player.js": "./js/player.js?v=1228-0421", "./js/prefs.js": "./js/prefs.js?v=1228-0421", "./js/settings.js": "./js/settings.js?v=1228-0421", "./js/skin.js": "./js/skin.js?v=1228-0421", "./js/sound.js": "./js/sound.js?v=1228-0421", "./js/sprites.js": "./js/sprites.js?v=1228-0421", "./js/stages.js": "./js/stages.js?v=1228-0421", "./js/tex.js": "./js/tex.js?v=1228-0421", "./js/title.js": "./js/title.js?v=1228-0421", "./js/tools.js": "./js/tools.js?v=1228-0421", "./js/tutorial.js": "./js/tutorial.js?v=1228-0421", "./js/wonders.js": "./js/wonders.js?v=1228-0421", "./js/world.js": "./js/world.js?v=1228-0421", "./vendor/three.core.js": "./vendor/three.core.js?v=1228-0421", "./vendor/three.module.js": "./vendor/three.module.js?v=1228-0421"}}</script>
 <!-- stamp:end -->
 </head>
 <body class="title">
@@ -18,6 +18,14 @@
 <div id="hold"><i id="holdbar"></i><span id="holdtxt">助け起こしている……</span></div>
 <div id="toast"></div>
 <div id="settings"></div>
+<div id="tut"><div class="panel">
+  <h2>目的</h2>
+  <p>夜の学校に迷い込んだ。<strong>鍵を見つけて、下足室（出口）から脱出する。</strong></p>
+  <ol><li>渡り廊下で東館へ行き、2階で「校長室の鍵」を探す</li><li>西館の校長室で「玄関の鍵」を手に入れる</li><li>下足室の戸を開けて外へ</li></ol>
+  <p>怪異に触れられるとハートが減る。影法師は懐中電灯の光で消える。ロッカーに隠れられる。</p>
+  <div class="srow"><button id="tut-start">チュートリアルをする</button><button id="tut-skip">とばす</button></div>
+</div></div>
+<div id="tutstep"><span id="tuttext"></span><button id="tut-end">とばす</button></div>
 <div id="room"></div>
 <div id="lost"><p>部屋とのつながりが切れた</p><b id="lostback">タイトルへ</b></div>
 <div id="hint">WASD 移動 / マウス 見回し / Shift 走る / E 調べる・開ける・隠れる / 左クリック か F 懐中電灯 / E長押し 助け起こす / M 地図（小→大→消す） / V 音 / P 開発者モード / Esc 止める</div>
@@ -94,19 +102,19 @@
     <button class="back" data-to="s-menu">もどる</button>
   </div>
   <p id="hint2"></p>
-  <div id="ver">v1223-1507</div>
+  <div id="ver">v1228-0421</div>
 </div>
 <div class="zone" id="zl"></div><div class="zone" id="zr"></div>
 <div id="stick"><div id="knob"></div></div>
-<div id="gear" title="設定（キー配置）">⚙</div>
+<div id="gear" title="設定">⚙</div>
 <div id="fl" class="tb">🔦</div><div id="mp" class="tb">地図</div><div id="tl" class="tb">🎒</div><div id="gv" class="tb nonet">🔋</div><div id="dv" title="開発者モード（P）">🛠</div>
 <div id="dUp" class="fb">↑</div><div id="dDn" class="fb">↓</div><div id="devinfo"></div><div id="act">調べる</div>
 <div id="win"><h2>脱出した</h2><p>外の空気が、つめたい。</p><p id="wintime"></p><p id="verdict"></p><ul id="scores"></ul><ul id="events"></ul><b id="again">もう一度</b></div>
-<div id="paused"><p>止めています</p><b id="pause">クリックで再開</b><b id="pause-set">設定（キー配置）</b><b id="quit-bt">裏切りをやめる</b></div>
+<div id="paused"><p>止めています</p><b id="pause">クリックで再開</b><b id="pause-set">設定</b><b id="pause-tut">目的とチュートリアル</b><b id="quit-bt">裏切りをやめる</b></div>
 <div id="countdown"></div>
 <div id="shout"></div>
 <div id="vote"><h2>裏切り者はだれ？</h2><p id="vote-time"></p><div id="vote-list"></div><p id="vote-msg"></p></div>
 <script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/main.js?v=1223-1507"></script>
+<script type="module" src="js/main.js?v=1228-0421"></script>
 </body>
 </html>

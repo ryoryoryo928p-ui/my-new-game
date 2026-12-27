@@ -1,6 +1,7 @@
 // 一人称の移動。PC：WASD＋マウス（クリックでマウスを固定）。固定できないときはドラッグで見回す。
 // スマホ：画面の左をなぞって移動（スティック）、右をなぞって見回し。闇夜商店のタッチ操作と同じ作り。
 import { down as keyDown } from './keys.js';
+import { prefs } from './prefs.js';
 
 export function createPlayer(level, camera, canvas) {
   const P = {
@@ -18,8 +19,8 @@ export function createPlayer(level, camera, canvas) {
   addEventListener('blur', () => keys.clear());
 
   const look = (dx, dy) => {
-    P.yaw -= dx * SENS;
-    P.pitch = Math.max(-1.35, Math.min(1.35, P.pitch - dy * SENS));
+    P.yaw -= dx * SENS * prefs.sens;
+    P.pitch = Math.max(-1.35, Math.min(1.35, P.pitch - dy * SENS * prefs.sens));
   };
   addEventListener('mousemove', (e) => {
     if (document.pointerLockElement === canvas) look(e.movementX, e.movementY);
@@ -71,8 +72,8 @@ export function createPlayer(level, camera, canvas) {
     if (P.life === 'down') {
       P.pitch = Math.max(-0.2, Math.min(0.5, P.pitch));
       P.y = 0.28;
-      camera.position.set(P.x, 0.28 + Math.sin(performance.now() / 700) * 0.01, P.z);
-      camera.rotation.set(P.pitch, P.yaw, 1.15, 'YXZ');
+      camera.position.set(P.x, 0.28 + Math.sin(performance.now() / 700) * 0.01 * prefs.shake, P.z);
+      camera.rotation.set(P.pitch, P.yaw, 0.2 + 0.95 * prefs.shake, 'YXZ');
       P.moving = 0;
       return null;
     }
@@ -83,7 +84,7 @@ export function createPlayer(level, camera, canvas) {
       P.yaw = h.yaw + Math.max(-0.55, Math.min(0.55, dy));
       P.pitch = Math.max(-0.35, Math.min(0.25, P.pitch));
       P.x = h.x + h.fx * 0.05; P.z = h.z + h.fz * 0.05; P.y = 1.5;
-      camera.position.set(P.x, 1.5 + Math.sin(performance.now() / 900) * 0.006, P.z);   // 息づかいで少しだけ揺れる
+      camera.position.set(P.x, 1.5 + Math.sin(performance.now() / 900) * 0.006 * prefs.shake, P.z);   // 息づかいで少しだけ揺れる
       camera.rotation.set(P.pitch, P.yaw, 0, 'YXZ');
       P.moving = 0;
       return null;
@@ -115,13 +116,13 @@ export function createPlayer(level, camera, canvas) {
     P.moving = moved / Math.max(dt, 1e-4);
     P.stepDist += moved;
     P.bob += moved * (P.running ? 4.2 : 5.2);
-    const bobY = Math.sin(P.bob) * (P.running ? 0.05 : 0.03) * Math.min(1, P.moving);
+    const bobY = Math.sin(P.bob) * (P.running ? 0.05 : 0.03) * Math.min(1, P.moving) * prefs.shake;
     if (P.fly) {
       const v = ((active && keyDown(keys, 'flyUp')) || P.up ? 1 : 0) - ((active && keyDown(keys, 'flyDown')) || P.down ? 1 : 0);
       P.y = Math.max(0.3, Math.min(40, P.y + v * 3 * P.speed * dt));
     } else P.y = P.eye;
     camera.position.set(P.x, P.y + (P.fly ? 0 : bobY), P.z);
-    camera.rotation.set(P.pitch, P.yaw, Math.sin(P.bob * 0.5) * 0.004 * Math.min(1, P.moving), 'YXZ');
+    camera.rotation.set(P.pitch, P.yaw, Math.sin(P.bob * 0.5) * 0.004 * Math.min(1, P.moving) * prefs.shake, 'YXZ');
     // 1歩ぶん進んだら足音
     const stride = P.running ? 0.95 : 0.7;
     if (P.stepDist > stride) { P.stepDist = 0; return P.fly ? null : 'step'; }
