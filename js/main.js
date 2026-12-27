@@ -27,6 +27,8 @@ import { ROLES, EFFECT, MISSIONS, strength, freeRole, bump, deal, progress, resu
 import { createOthers, torchShadow, PLAYER_COLORS, PLAYER_NAMES } from './others.js';
 import * as KB from './keys.js';
 import { openSettings, settingsOpen } from './settings.js';
+import { createTutorial, seenTutorial } from './tutorial.js';
+import { prefs, onPrefs } from './prefs.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -47,7 +49,7 @@ async function boot(saved) {
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const SCALE = 0.5;                          // 半分の解像度で描いて、ドットっぽく見せる
   const resize = () => {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * SCALE);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * (prefs.smooth ? 0.85 : SCALE));
     renderer.setSize(innerWidth, innerHeight, false);
     camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   };
@@ -60,6 +62,14 @@ async function boot(saved) {
 
   const amb = new THREE.AmbientLight(0x6070a0, 0.11);   // ほとんど真っ暗
   scene.add(amb);
+  const lift = new THREE.AmbientLight(0x8890b8, 0);   // 明るさの設定で足す光
+  scene.add(lift);
+  onPrefs((p) => {
+    lift.intensity = Math.max(0, p.bright - 1) * 0.9;
+    canvas.style.filter = p.bright < 1 ? `brightness(${p.bright})` : p.bright > 1 ? `brightness(${1 + (p.bright - 1) * 0.35})` : '';
+    camera.fov = p.fov; resize();
+    document.body.classList.toggle('dot', p.dot);
+  });
   const fog = scene.fog;
 
   // 懐中電灯：カメラに付いていて、少し右下から前を照らす
@@ -165,8 +175,8 @@ async function boot(saved) {
       if (guardHit(false)) return;
       if (life.damage(1, 'kage')) { SND.sting(); hurt(); knock.close(); }
     }
-    if (ev.type === 'kinshout') {   // 金次郎像が気づいた：どこにいても聞こえる。近いほど大きい
-      const d = level.floorOf(ev.z) === level.floorOf(P.z) ? Math.hypot(ev.x - P.x, ev.z - P.z) : 30;
+    if (ev.type === 'kinshout' && level.floorOf(ev.z) === level.floorOf(P.z)) {   // 金次郎像が気づいた：同じ階にだけ聞こえる。近いほど大きい
+      const d = Math.hypot(ev.x - P.x, ev.z - P.z);
       SND.shout(Math.max(0.45, 1 - d / 40));
       const el = $('shout'); el.textContent = ev.player === P.id ? 'はあっ！！' : 'はあっ！'; el.classList.toggle('far', ev.player !== P.id && d > 12);
       el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
@@ -414,12 +424,21 @@ async function boot(saved) {
     SND.initSound();
     if (!startTime) startTime = performance.now();
     document.body.classList.remove('title', 'paused');
+    if (!seenTutorial()) { tutorial.show(); return; }
     playing = true;
     if (player.touch) return;
     try { await canvas.requestPointerLock(); } catch { /* 固定できなくてもドラッグで見回せる */ }
   };
-  begin();
+  const tutorial = createTutorial(player.touch, {
+    state: () => ({ x: P.x, z: P.z, yaw: P.yaw, torch: torchOn, doors: world.doors.map((d) => d.target || 0).join(''), map: mapMode }),
+    onCard: (open) => { if (open) { playing = false; document.body.classList.remove('paused'); if (document.pointerLockElement) document.exitPointerLock(); } },
+    onSteps: (on) => { if (!net) F.monsters = !on; },   // 1人のときは、練習の間は怪異を出さない
+    close: () => begin(),
+  });
+  queueMicrotask(begin);   // 下の準備が終わってから始める
   $('pause').onclick = begin;
+  $('pause-tut').addEventListener('click', (e) => { e.stopPropagation(); tutorial.show(); });
+  $('pause-tut').addEventListener('pointerdown', (e) => e.stopPropagation());
   document.addEventListener('pointerlockchange', () => {
     if (document.pointerLockElement !== canvas && playing && !dev.isOpen() && !knock.isOpen()) { playing = false; document.body.classList.add('paused'); }
   });
@@ -995,7 +1014,8 @@ async function boot(saved) {
       if (heartT < 0) { const v = 1 - kk.near / 8; SND.heart(0.3 + v * 0.7); heartT = 1.1 - v * 0.6; if (Math.random() < 0.3) SND.whisper(Math.random() * 2 - 1); }
     }
     updateHold(dt);
-    if (shake > 0) { shake -= dt; camera.position.x += (Math.random() - 0.5) * shake * 0.15; camera.position.y += (Math.random() - 0.5) * shake * 0.1; }
+    tutorial.update(dt, playing);
+    if (shake > 0) { shake -= dt; camera.position.x += (Math.random() - 0.5) * shake * 0.15 * prefs.shake; camera.position.y += (Math.random() - 0.5) * shake * 0.1 * prefs.shake; }
 
     // 懐中電灯はときどき弱くなる
     torchFlick -= dt;

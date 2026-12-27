@@ -26,7 +26,7 @@ body.touch{touch-action:none}
 #act{position:fixed;right:24px;bottom:110px;min-width:84px;height:84px;padding:0 10px;border-radius:42px;border:1px solid #fff6;background:#1a2a40cc;color:#fff;font-size:15px;display:none;align-items:center;justify-content:center;z-index:5;opacity:.35}
 #act.on{opacity:1;border-color:#ffd76a}
 body.touch .tb,body.touch #act{display:flex}
-body.touch #hint,body.touch #cross{display:none}
+body.touch #hint{display:none}
 body.title .tb,body.title #act,body.title .zone{display:none!important}
 body.touch #mini{width:min(220px,45vw)}
 body.touch #prompt{top:62%}
@@ -168,8 +168,8 @@ body.touch #mini.big{width:auto}
 #hold span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;letter-spacing:.1em;color:#fff}
 /* 設定画面（キー配置） */
 #gear{position:fixed;top:14px;right:62px;width:40px;height:40px;border-radius:50%;border:1px solid #fff4;background:#0008;display:flex;align-items:center;justify-content:center;font-size:19px;z-index:6;cursor:pointer;color:#ddd}
-body.title #gear,body.touch #gear,body.won #gear{display:none}
-body.touch #m-set{display:none}
+body.title #gear,body.won #gear{display:none}
+body.touch #gear{top:70px;right:72px;width:48px;height:48px}
 #settings{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000c;z-index:50}
 body.settings #settings{display:flex}
 #settings .panel{width:min(560px,94vw);max-height:92vh;overflow-y:auto;background:#0c0f15;border:1px solid #fff3;border-radius:8px;padding:16px 20px 14px;text-align:left}
@@ -187,7 +187,7 @@ body.settings #settings{display:flex}
 #settings .srow button{font:inherit;font-size:15px;padding:9px 20px;color:#ddd;background:#161b24;border:1px solid #fff4;border-radius:4px;cursor:pointer}
 #settings .srow button:hover{border-color:#fff9;color:#fff}
 #settings .note{margin:10px 0 0;font-size:12px;color:#7d848f;text-align:center}
-#pause-set{margin-left:10px}
+#pause-set,#pause-tut{margin-left:10px}
 @media (max-height:560px){#settings .panel{padding:10px 14px}.krow{padding:1px 0;font-size:13px}#settings h3{margin:8px 0 2px}}
 
 #tool{margin-top:6px;font-size:13px;background:#000a;border:1px solid #c9b6ff66;border-radius:4px;padding:3px 8px;width:max-content;color:#e3d8ff;display:none}#tool.cool{opacity:.55}#tool b{font-weight:normal;color:#9aa}
@@ -271,3 +271,26 @@ body.voting #vote{display:flex}body.voting #hud,body.voting #prompt,body.voting 
 #shout.on{animation:shout 1.3s ease-out}
 @keyframes shout{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}10%{opacity:1;transform:translate(-52%,-49%) scale(1.25)}20%{transform:translate(-48%,-51%) scale(1.1)}30%{transform:translate(-51%,-50%) scale(1.15)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.1)}}
 body.title #shout,body.won #shout{display:none}
+
+/* 設定のつまみ */
+#settings input[type=range]{width:min(180px,36vw);accent-color:#f3d36b}
+#settings .krow em{width:48px;text-align:right;font-style:normal;font-size:13px;color:#f3d36b}
+#settings h2.sub{margin-top:18px;font-size:16px}
+body:not(.dot) #cross{display:none}
+@media (max-width:700px){body.touch #gear{top:48px;right:70px}}
+
+/* 目的の説明とチュートリアル */
+#tut{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000d;z-index:45}
+body.tutcard #tut{display:flex}
+#tut .panel{width:min(520px,92vw);max-height:92vh;overflow-y:auto;background:#0c0f15;border:1px solid #fff3;border-radius:8px;padding:16px 22px;font-size:14px;line-height:1.7;color:#d6dbe4;text-align:left}
+#tut h2{margin:0 0 6px;text-align:center;letter-spacing:.4em;font-weight:500;font-size:20px}
+#tut strong{color:#ffd76a}
+#tut ol{padding-left:1.4em;margin:6px 0}
+#tut .srow{display:flex;gap:12px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+#tut button,#tutstep button{font:inherit;font-size:15px;padding:8px 18px;color:#ddd;background:#161b24;border:1px solid #fff4;border-radius:4px;cursor:pointer}
+#tutstep{position:fixed;left:50%;transform:translateX(-50%);bottom:64px;display:none;align-items:center;gap:12px;max-width:min(560px,80vw);padding:8px 14px;background:#000c;border:1px solid #f3d36b88;border-radius:8px;color:#ffe9b0;font-size:14px;z-index:7}
+#tutstep.ok{border-color:#7dffb0;color:#c8ffd8}
+#tutstep button{font-size:12px;padding:4px 10px;white-space:nowrap}
+body.title #tutstep,body.won #tutstep,body.paused #tutstep,body.settings #tutstep{display:none!important}
+body.tutcard #paused{display:none}
+@media (max-height:520px){#tut .panel{font-size:12px;line-height:1.5;padding:10px 16px}#tutstep{bottom:8px;max-width:56vw;font-size:12px}}

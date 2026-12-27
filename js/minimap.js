@@ -56,6 +56,13 @@ export function createMinimap(level, cv) {
         g.fillStyle = '#e6e0cc'; g.fillText(r.name, tx, ty);
       }
     }
+    // 下足室（出口）は、緑の枠でいつも分かるように
+    for (const r of level.map.rooms || []) {
+      if (r.floor !== fl || r.type !== 'entrance') continue;
+      g.strokeStyle = '#50d890'; g.lineWidth = Math.max(1, S * 0.3); g.strokeRect(r.x * S, r.y * S, r.w * S, r.h * S);
+      g.fillStyle = '#50d890'; g.font = `bold ${big ? S * 1.7 : 9}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('出口', (r.x + r.w / 2) * S, (r.y + r.h - (big ? 1.5 : 2.5)) * S);
+    }
     // 開発者モード：ロッカーの場所
     if (extra?.hides) { g.fillStyle = '#7fd0ff'; for (const h of level.hides) if (level.floorOf(h.z) === fl) g.fillRect(h.x * S - 2, h.z * S - 2, 4, 4); }
     // 仲間（色つきの三角。倒れている人は赤くふちどる）

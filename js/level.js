@@ -298,14 +298,32 @@ export function buildLevel(scene, map, world) {
         box(M.darkWood, cx, 0.22, cz + 1.2, 1.2, 0.44, 1.4); solid(cx - 0.6, cz + 0.5, cx + 0.6, cz + 1.9);
         break;
       }
-      case 'entrance': {
-        for (let k = 0; k < Math.min(4, Math.floor((r.w - 1) / 2.6)); k++) {
-          const x = x0 + 2 + k * 2.6;
-          box(M.darkWood, x, 0.9, z0 + 3.5, 0.45, 1.8, 4);
-          for (let s = 0; s < 5; s++) box(M.black, x, 0.2 + s * 0.35, z0 + 3.5, 0.47, 0.02, 3.9);
+      case 'entrance': {   // 下足室：靴の入った下駄箱、すのこ、光る案内板
+        for (let k = 0; k < 2; k++) {
+          const x = k ? x1 - 1.6 : x0 + 1.6;   // 左右の壁ぎわに寄せて、まん中は出口までまっすぐ
+          box(M.darkWood, x, 0.95, z0 + 3.5, 0.45, 1.9, 4);
+          for (const side of [-1, 1]) for (let row = 0; row < 4; row++) for (let n = 0; n < 7; n++) {
+            const z = z0 + 1.8 + n * 0.57, y = 0.3 + row * 0.44;
+            box(M.black, x + side * 0.232, y, z, 0.01, 0.34, 0.48);                                    // 靴を入れる穴
+            if (R() < 0.6) box([M.white, M.red, M.partition, M.deskTop][Math.floor(R() * 4)], x + side * 0.245, y - 0.11, z, 0.03, 0.1, 0.36);   // 上ばき
+          }
+          box(M.deskTop, x, 1.93, z0 + 3.5, 0.55, 0.06, 4.1);
           solid(x - 0.25, z0 + 1.5, x + 0.25, z0 + 5.5);
         }
+        for (let k = 0; k < 9; k++) box(M.deskTop, cx, 0.035, z1 - 3.6 + k * 0.2, r.w - 1.2, 0.05, 0.13);   // すのこ
+        const plate = (text, w, h, x, y, z, ry) => {   // 暗くても読める案内板
+          const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+          const g = c.getContext('2d'); g.fillStyle = '#0c3a22'; g.fillRect(0, 0, 256, 64); g.strokeStyle = '#7dffb0'; g.lineWidth = 4; g.strokeRect(3, 3, 250, 58);
+          g.fillStyle = '#eafff0'; g.font = 'bold 34px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 34, 236);
+          const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: T.toTex(c), color: 0xb8c8bc }));
+          m.position.set(x, y, z); m.rotation.y = ry; scene.add(m);
+        };
+        for (const [side, ry] of [[-1, -Math.PI / 2], [1, Math.PI / 2]]) plate('下足室（出口）', 1.2, 0.3, cx + side * 0.012, 2.55, z0 - 2.5, ry);   // 廊下につり下げ
+        box(M.darkMetal, cx, 2.85, z0 - 2.5, 0.03, 0.3, 0.03);
+        plate('下足室', 1.2, 0.3, x0 + 2.0, 2.55, z0 - 1.02, Math.PI);      // 入口の戸の上（廊下側）
+        plate('出口', 1.6, 0.4, cx, 2.6, z1 - 0.02, Math.PI);              // 玄関の戸の上
         box(M.metal, x1 - 0.6, 0.3, z1 - 1.6, 0.4, 0.6, 0.4); solid(x1 - 0.8, z1 - 1.8, x1 - 0.4, z1 - 1.4);  // かさ立て
+        for (let k = 0; k < 4; k++) box(k % 2 ? M.red : M.black, x1 - 0.72 + k * 0.09, 0.75, z1 - 1.6, 0.04, 0.9, 0.04);
         break;
       }
       case 'nurse': {
